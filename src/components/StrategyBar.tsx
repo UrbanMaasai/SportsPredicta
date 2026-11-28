@@ -44,17 +44,19 @@ export function StrategyBar({
           onChange={setS}
           options={(Object.keys(STRATEGIES) as StrategyId[]).map((k) => ({ value: k, label: STRATEGIES[k].label }))}
         />
+        {/* Doubles, Generate and undo/redo stay on one row, even on a phone. */}
+        <div className="flex items-center gap-2">
         <label className="flex items-center gap-2 text-sm text-ink-2">
           Doubles
           <input
             type="number"
-            className="input num w-16"
+            className="input num w-14"
             min={0}
             max={rules.maxDoubles}
             value={d}
             onChange={(e) => setD(Math.max(0, Math.min(rules.maxDoubles, Number(e.target.value) || 0)))}
           />
-          <span className="meta num">
+          <span className="meta num hidden whitespace-nowrap sm:inline">
             {lines} line{lines === 1 ? "" : "s"}
           </span>
         </label>
@@ -69,9 +71,11 @@ export function StrategyBar({
             ↷
           </button>
         </span>
+        </div>
         <span className="meta hidden lg:inline">{STRATEGIES[s].blurb}</span>
       </div>
-      <div className="flex flex-wrap items-center gap-1">
+      {/* One swipeable row of tools on phones; wraps normally on wider screens. */}
+      <div className="-mx-1 flex max-w-full items-center gap-1 overflow-x-auto px-1 sm:flex-wrap [&>button]:shrink-0">
         <button className="btn btn-ghost" onClick={() => onTool("budget")}>Budget</button>
         <button className="btn btn-ghost" onClick={() => onTool("hedge")}>Hedge</button>
         <button className="btn btn-ghost" onClick={() => onTool("portfolio")}>Portfolio</button>

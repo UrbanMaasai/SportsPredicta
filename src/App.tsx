@@ -20,6 +20,8 @@ import { InsightsView } from "./components/views/InsightsView";
 import { decodeShare, shareFromHash } from "./domain/share";
 import { isCouponOpen } from "./domain/fixtures";
 import { useOnline, useUpdateReady } from "./lib/pwa";
+import { useMediaQuery } from "./hooks/useMediaQuery";
+import { validateSlip } from "./domain/jackpot";
 import { api, kes } from "./lib/api";
 import { applyOddsToFixtures } from "./domain/parser";
 import { buildLedger, checkLimit, setPlaced, setShares } from "./domain/bankroll";
@@ -156,7 +158,8 @@ export default function App() {
   );
   const [resultsDismissed, setResultsDismissed] = useState(false);
   const [resultsFor, setResultsFor] = useState<string | undefined>(undefined);
-  const stake = combinations(selections, coupon.fixtures) * rules.stake;
+  const lines = combinations(selections, coupon.fixtures);
+  const stake = lines * rules.stake;
   const limit = useMemo(
     () => checkLimit(buildLedger(auth.slips, {}), loadBankroll().monthlyLimit, stake, minute * 60_000),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -203,6 +206,9 @@ export default function App() {
   };
 
   const [oddsBusy, setOddsBusy] = useState(false);
+  // On phones the slip panel sits below every match card; a bar pinned to the bottom keeps the cost in view.
+  const phone = useMediaQuery("(max-width: 639px)");
+  const slipErrors = validateSlip(selections, fixtures, rules, excluded).filter((i) => i.level === "error").length;
   /**
    * Look up current market odds for the loaded coupon's matches that haven't kicked off: fills legs without
    * odds and records price moves for the odds-drift tracker. Picks are kept; regenerate to use new prices.
@@ -253,7 +259,7 @@ export default function App() {
         onSignOut={() => auth.signOut()}
       />
 
-      <main className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6">
+      <main className={`mx-auto max-w-[1440px] px-4 py-5 sm:px-6 ${phone && view === "coupon" ? "pb-24" : ""}`}>
         <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
           <div>
             <h1 className="text-xl font-bold tracking-tight">{rules.name}</h1>
@@ -410,6 +416,26 @@ export default function App() {
           Analytics only. Probabilities are estimates derived from market prices and recent form; jackpot outcomes are uncertain. Bet responsibly · 18+.
         </p>
       </main>
+
+      {phone && view === "coupon" && (
+        <div
+          className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-3 border-t border-line bg-surface/95 px-4 py-2.5 shadow-[0_-4px_12px_rgba(15,23,42,0.06)] backdrop-blur"
+          role="region"
+          aria-label="Slip total"
+        >
+          <span className="text-sm">
+            <span className="num font-semibold">{lines}</span> line{lines === 1 ? "" : "s"} · <span className="num font-semibold">{kes(stake)}</span>
+            {slipErrors > 0 && (
+              <span className="block text-xs text-bad">
+                {slipErrors} issue{slipErrors === 1 ? "" : "s"} to fix
+              </span>
+            )}
+          </span>
+          <button className="btn btn-primary h-9" onClick={() => document.getElementById("slip-panel")?.scrollIntoView({ behavior: "smooth" })}>
+            View slip
+          </button>
+        </div>
+      )}
 
       <Suspense fallback={null}>
         {modals.isOpen("import") && <ImportModal open onClose={modals.close} kind={kind} onLoad={actions.loadCoupon} />}
