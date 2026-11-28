@@ -56,7 +56,7 @@ export function SlipPanel({
   };
 
   return (
-    <aside className="space-y-4">
+    <aside id="slip-panel" className="scroll-mt-32 space-y-4">
       <section className="panel" aria-label="Slip summary">
         <div className="panel-h">
           <span>Slip</span>
