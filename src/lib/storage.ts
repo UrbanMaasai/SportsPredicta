@@ -216,10 +216,33 @@ export interface RestoreSummary {
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isSlip = (v: unknown): v is Slip =>
-  isObj(v) && typeof v.id === "string" && (v.kind === "MJP17" || v.kind === "MID13") && typeof v.couponId === "string" && isObj(v.selections) && typeof v.updatedAt === "string";
+  isObj(v) && typeof v.id === "string" && (v.kind === "MJP17" || v.kind === "MID13") && typeof v.couponId === "string" && isObj(v.selections) && typeof v.updatedAt === "string" &&
+  Object.values(v.selections).every((p) => Array.isArray(p) && p.every((o) => o === "1" || o === "X" || o === "2"));
 const isRun = (v: unknown): v is StrategyRun => isObj(v) && typeof v.id === "string" && typeof v.at === "string" && typeof v.strategy === "string";
+const isPrice = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n > 1;
+/** A stored fixture must have the fields the screens format: text names and kickoff, numeric odds, list-shaped form. */
+const isFixture = (f: unknown) =>
+  isObj(f) &&
+  typeof f.id === "string" &&
+  typeof f.home === "string" &&
+  typeof f.away === "string" &&
+  typeof f.kickoff === "string" &&
+  typeof f.league === "string" &&
+  isObj(f.odds) &&
+  [f.odds.home, f.odds.draw, f.odds.away].every(isPrice) &&
+  Array.isArray(f.homeForm) &&
+  Array.isArray(f.awayForm) &&
+  Array.isArray(f.h2h);
 const isRound = (v: unknown): v is StoredRound =>
-  isObj(v) && isObj(v.coupon) && Array.isArray((v.coupon as { fixtures?: unknown }).fixtures) && typeof (v.coupon as { id?: unknown }).id === "string" && isObj(v.results);
+  isObj(v) &&
+  isObj(v.coupon) &&
+  typeof v.coupon.id === "string" &&
+  (v.coupon.kind === "MJP17" || v.coupon.kind === "MID13") &&
+  Array.isArray(v.coupon.fixtures) &&
+  v.coupon.fixtures.length > 0 &&
+  v.coupon.fixtures.every(isFixture) &&
+  isObj(v.results) &&
+  Object.values(v.results).every((r) => r === "1" || r === "X" || r === "2");
 
 /**
  * Merge a backup into this device. Nothing is deleted: slips and rounds keep whichever copy was updated

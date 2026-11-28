@@ -45,3 +45,39 @@ describe("share links", () => {
     expect(d.selections[d.coupon.fixtures[0].id]).toEqual(["1"]);
   });
 });
+
+describe("decodeShare rejects hand-crafted links cleanly", () => {
+  const b64 = (o: unknown) => btoa(JSON.stringify(o)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const row = (over: Partial<Record<number, unknown>> = {}) => {
+    const r: unknown[] = ["Arsenal", "Chelsea", "England · Premier League", "2026-12-06T15:00:00Z", [1.9, 3.4, 4.1], "1", 0];
+    for (const [k, v] of Object.entries(over)) r[Number(k)] = v;
+    return r;
+  };
+  const link = (rows: unknown[], extra: Record<string, unknown> = {}) => b64({ v: 1, k: "MID13", t: "Midweek", f: rows, ...extra });
+  const thirteen = (bad?: unknown) => [bad ?? row(), ...Array.from({ length: 12 }, () => row())];
+
+  it("accepts a well-formed link", () => {
+    expect(decodeShare(link(thirteen())).coupon.fixtures).toHaveLength(13);
+  });
+
+  it.each([
+    ["odds sent as text", row({ 4: ["1.9", "3.4", "4.1"] })],
+    ["a row that isn't a list", { home: "A" }],
+    ["odds that aren't a list", row({ 4: 2 })],
+    ["a numeric kickoff", row({ 3: 1765033200000 })],
+    ["an empty team name", row({ 0: "  " })],
+    ["a very long team name", row({ 1: "x".repeat(500) })],
+  ])("gives a readable error for %s", (_, bad) => {
+    expect(() => decodeShare(link(thirteen(bad)))).toThrow("Fixture 1 in the link is invalid.");
+  });
+
+  it("rejects inherited property names as the jackpot kind", () => {
+    expect(() => decodeShare(b64({ v: 1, k: "toString", t: "x", f: [] }))).toThrow("Unsupported share link.");
+  });
+
+  it("never passes a non-text league or title through to the page", () => {
+    const d = decodeShare(link(thirteen(row({ 2: { evil: true } })), { t: { x: 1 } }));
+    expect(d.coupon.fixtures[0].league).toBe("—");
+    expect(d.coupon.title).toBe("Midweek Jackpot");
+  });
+});

@@ -65,6 +65,24 @@ describe("backup and restore", () => {
     expect(loadBankroll().monthlyLimit).toBe(500);
   });
 
+  it("skips damaged or edited entries that would break the screens", () => {
+    const good = mkCoupon("ok", "2026-11-01T12:00:00Z");
+    const bad = { ...good, id: "bad", fixtures: good.fixtures.map((f, i) => (i ? f : { ...f, odds: { home: "2.1", draw: 3, away: 4 } })) };
+    const backup = {
+      schema: BACKUP_SCHEMA,
+      slips: [slip("s-ok", "2026-11-01T00:00:00Z"), { ...slip("s-bad", "2026-11-01T00:00:00Z"), selections: { a: "1X" } }],
+      runs: [],
+      rounds: {
+        ok: { coupon: good, results: {}, payouts: {}, updatedAt: "2026-11-02T00:00:00Z" },
+        bad: { coupon: bad, results: {}, payouts: {}, updatedAt: "2026-11-02T00:00:00Z" },
+        weird: { coupon: good, results: { x: "H" }, payouts: {}, updatedAt: "2026-11-02T00:00:00Z" },
+      },
+    };
+    expect(restoreBackup(backup)).toMatchObject({ slips: 1, rounds: 1 });
+    expect(Object.keys(loadRounds())).toEqual(["ok"]);
+    expect(loadLocalSlips().map((s) => s.id)).toEqual(["s-ok"]);
+  });
+
   it("refuses files that aren't backups", () => {
     expect(() => restoreBackup({ slips: [] })).toThrow(/isn't a SportsPredicta backup/);
     expect(() => restoreBackup([1, 2])).toThrow();
