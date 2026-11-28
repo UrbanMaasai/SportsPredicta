@@ -45,6 +45,9 @@ const DEFAULT_DEPS: ApiDeps = {
   upstreamTimeoutMs: 60_000,
 };
 
+/** A pasted coupon is a few kilobytes; anything far larger is a mistake (or abuse of the AI fallback). */
+export const MAX_PASTE_CHARS = 20_000;
+
 export function createApi(overrides: Partial<ApiDeps> = {}) {
   const deps = { ...DEFAULT_DEPS, ...overrides };
   const { scrapeLive, ocrCoupon, parseTextAI, fetchResults, fetchOdds, geminiConfigured } = deps;
@@ -104,6 +107,7 @@ export function createApi(overrides: Partial<ApiDeps> = {}) {
     wrap(async (req, res) => {
       const text = req.body?.text;
       if (typeof text !== "string" || !text.trim()) return res.status(400).json({ error: "text is required" });
+      if (text.length > MAX_PASTE_CHARS) return res.status(413).json({ error: `Pasted text is too long (over ${MAX_PASTE_CHARS.toLocaleString("en")} characters). Paste just the coupon.` });
       const local = parseCouponText(text);
       if (local.length > 0 || !geminiConfigured()) return res.json({ fixtures: local, engine: "local" });
       res.json({ fixtures: await timed(parseTextAI(text)), engine: "gemini" });
@@ -169,6 +173,14 @@ export function createApi(overrides: Partial<ApiDeps> = {}) {
   );
 
   api.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    // Body-parser errors are the client's: malformed JSON (400) or a body over the limit (413).
+    const status = (err as { status?: unknown })?.status;
+    if (typeof status === "number" && status >= 400 && status < 500) {
+      const type = (err as { type?: unknown }).type;
+      const error =
+        type === "entity.too.large" ? "Request is too large." : type === "entity.parse.failed" ? "Request body is not valid JSON." : "Bad request.";
+      return res.status(status).json({ error });
+    }
     if (err instanceof ConfigError) return res.status(503).json({ error: err.message });
     if (err instanceof TimeoutError) return res.status(504).json({ error: err.message });
     const message = err instanceof Error ? err.message : "Unexpected error";

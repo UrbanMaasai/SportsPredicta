@@ -177,3 +177,90 @@ export function loadBankroll(): BankrollSettings {
 export function saveBankroll(b: BankrollSettings): void {
   safeSet(KEY_BANKROLL, b);
 }
+
+// ---------- Backup and restore ----------
+
+const KEY_PRIZES = "sp.prizes.v1";
+export const BACKUP_SCHEMA = "sportspredicta.backup/v1";
+
+export interface Backup {
+  schema: typeof BACKUP_SCHEMA;
+  exportedAt: string;
+  slips: Slip[];
+  runs: StrategyRun[];
+  rounds: Record<string, StoredRound>;
+  bankroll: BankrollSettings;
+  prizes: unknown;
+}
+
+/** Everything worth keeping from this device: saved slips, strategy history, rounds, bankroll and prize settings. */
+export function exportBackup(now = new Date()): Backup {
+  return {
+    schema: BACKUP_SCHEMA,
+    exportedAt: now.toISOString(),
+    slips: loadLocalSlips(),
+    runs: loadRuns(),
+    rounds: loadRounds(),
+    bankroll: loadBankroll(),
+    prizes: safeGet<unknown>(KEY_PRIZES),
+  };
+}
+
+export interface RestoreSummary {
+  slips: number;
+  runs: number;
+  rounds: number;
+  /** True when the backup's spending limit or prize pools were applied (this device had none). */
+  settings: boolean;
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const isSlip = (v: unknown): v is Slip =>
+  isObj(v) && typeof v.id === "string" && (v.kind === "MJP17" || v.kind === "MID13") && typeof v.couponId === "string" && isObj(v.selections) && typeof v.updatedAt === "string";
+const isRun = (v: unknown): v is StrategyRun => isObj(v) && typeof v.id === "string" && typeof v.at === "string" && typeof v.strategy === "string";
+const isRound = (v: unknown): v is StoredRound =>
+  isObj(v) && isObj(v.coupon) && Array.isArray((v.coupon as { fixtures?: unknown }).fixtures) && typeof (v.coupon as { id?: unknown }).id === "string" && isObj(v.results);
+
+/**
+ * Merge a backup into this device. Nothing is deleted: slips and rounds keep whichever copy was updated
+ * last, strategy history is combined, and settings only fill in what this device doesn't have.
+ */
+export function restoreBackup(input: unknown): RestoreSummary {
+  if (!isObj(input) || input.schema !== BACKUP_SCHEMA) throw new Error("This isn't a SportsPredicta backup file.");
+  const slips = (Array.isArray(input.slips) ? input.slips : []).filter(isSlip);
+  const runs = (Array.isArray(input.runs) ? input.runs : []).filter(isRun);
+  const rounds = Object.values(isObj(input.rounds) ? input.rounds : {}).filter(isRound);
+
+  const beforeSlips = new Map(loadLocalSlips().map((s) => [s.id, s.updatedAt]));
+  const mergedSlips = mergeSlips(loadLocalSlips(), slips).slice(0, 200);
+  safeSet(KEY_SLIPS, mergedSlips);
+  const slipCount = mergedSlips.filter((s) => beforeSlips.get(s.id) !== s.updatedAt).length;
+
+  const beforeRuns = new Set(loadRuns().map((r) => r.id));
+  const mergedRuns = mergeRuns(loadRuns(), runs);
+  safeSet(KEY_RUNS, mergedRuns);
+  const runCount = mergedRuns.filter((r) => !beforeRuns.has(r.id)).length;
+
+  const current = loadRounds();
+  let roundCount = 0;
+  for (const r of rounds) {
+    const cur = current[r.coupon.id];
+    if (!cur || (r.updatedAt ?? "") > (cur.updatedAt ?? "")) {
+      current[r.coupon.id] = { coupon: r.coupon, results: r.results, payouts: isObj(r.payouts) ? r.payouts : {}, updatedAt: r.updatedAt ?? new Date().toISOString() };
+      roundCount++;
+    }
+  }
+  saveRounds(current);
+
+  let settings = false;
+  const limit = isObj(input.bankroll) ? Number(input.bankroll.monthlyLimit) : NaN;
+  if (loadBankroll().monthlyLimit === null && Number.isFinite(limit) && limit > 0) {
+    saveBankroll({ monthlyLimit: limit });
+    settings = true;
+  }
+  if (safeGet(KEY_PRIZES) === null && isObj(input.prizes)) {
+    safeSet(KEY_PRIZES, input.prizes);
+    settings = true;
+  }
+  return { slips: slipCount, runs: runCount, rounds: roundCount, settings };
+}

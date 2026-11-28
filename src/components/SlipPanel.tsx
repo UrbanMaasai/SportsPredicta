@@ -21,6 +21,7 @@ export function SlipPanel({
   onPrizes,
   onSave,
   strategyLabel,
+  limitWarning,
 }: {
   coupon: Coupon;
   selections: Selections;
@@ -30,6 +31,8 @@ export function SlipPanel({
   onPrizes: (p: PrizeTable) => void;
   onSave: (name: string) => void;
   strategyLabel: string;
+  /** Shown above Save when this slip would take you past your monthly spending limit. */
+  limitWarning?: string;
 }) {
   const fixtures = coupon.fixtures;
   const lines = combinations(selections, fixtures);
@@ -170,7 +173,8 @@ export function SlipPanel({
             </>
           ) : (
             <ul className="space-y-1 text-sm text-bad">
-              {(issues.filter((i) => i.level === "error").map((i) => i.message).concat(sms.errors)).slice(0, 4).map((m) => (
+              {/* formatSms re-runs the same validation, so drop repeated messages. */}
+              {[...new Set(issues.filter((i) => i.level === "error").map((i) => i.message).concat(sms.errors))].slice(0, 4).map((m) => (
                 <li key={m}>{m}</li>
               ))}
             </ul>
@@ -178,6 +182,11 @@ export function SlipPanel({
         </div>
       </section>
 
+      {limitWarning && (
+        <p className="rounded-md border border-bad/30 bg-bad-soft px-3 py-2 text-sm text-bad" role="alert">
+          {limitWarning}
+        </p>
+      )}
       <form
         className="flex gap-2"
         onSubmit={(e) => {

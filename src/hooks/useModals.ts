@@ -23,5 +23,5 @@ export function useModals() {
   const [state, dispatch] = useReducer(modalReducer, { open: null, fixtureId: null });
   const open = useCallback((id: ModalId, fixtureId?: string) => dispatch({ type: "open", id, fixtureId }), []);
   const close = useCallback(() => dispatch({ type: "close" }), []);
-  return { ...state, open, close, isOpen: (id: ModalId) => state.open === id };
+  return { ...state, current: state.open, open, close, isOpen: (id: ModalId) => state.open === id };
 }

@@ -38,6 +38,20 @@ describe("API", () => {
     expect((await r.json()).error).toMatch(/GEMINI_API_KEY/);
   });
 
+  it("answers malformed and oversized bodies as client errors, not upstream failures", async () => {
+    const bad = await fetch(base + "/fixtures/parse", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{bad json" });
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).error).toBe("Request body is not valid JSON.");
+    const huge = await post("/fixtures/parse", { text: "a".repeat(13 * 1024 * 1024) });
+    expect(huge.status).toBe(413);
+  });
+
+  it("refuses pasted text far longer than a coupon", async () => {
+    const r = await post("/fixtures/parse", { text: "Arsenal vs Chelsea 1.9 3.4 4.0\n".repeat(1000) });
+    expect(r.status).toBe(413);
+    expect((await r.json()).error).toMatch(/too long/);
+  });
+
   it("rejects unsupported image types", async () => {
     expect((await post("/fixtures/ocr", { image: "abc", mimeType: "image/gif" })).status).toBe(400);
   });
