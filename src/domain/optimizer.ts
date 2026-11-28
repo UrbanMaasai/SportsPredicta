@@ -20,7 +20,9 @@ interface LegOption {
   logCov: number;
 }
 
-function legOptions(f: Fixture, base: Outcome, allowTriple: boolean): LegOption[] {
+function legOptions(f: Fixture, base: Outcome, allowTriple: boolean, excluded: boolean): LegOption[] {
+  // An excluded leg doesn't need to be right for the targeted sub-jackpot: keep one pick, spend nothing on it.
+  if (excluded) return [{ picks: [base], logCov: 0 }];
   const m = modelProbabilities(f);
   const others = (["1", "X", "2"] as Outcome[]).filter((o) => o !== base).sort((a, b) => m[b] - m[a]);
   const opts: LegOption[] = [
@@ -35,13 +37,15 @@ function legOptions(f: Fixture, base: Outcome, allowTriple: boolean): LegOption[
  * Knapsack-style budget optimiser. Starting from a single-pick base slip, choose which legs to
  * upgrade to double (x2 lines) or triple (x3 lines) to maximise the probability the slip lands,
  * subject to cost <= budget, the double-chance cap and the line cap. Solved exactly by dynamic
- * programming over (doubles, triples) counts.
+ * programming over (doubles, triples) counts. Legs in `excluded` (sub-jackpot play) stay single and are left out
+ * of the probability, matching slipProbability.
  */
 export function optimizeBudget(
   fixtures: Fixture[],
   base: Selections,
   rules: JackpotRules,
   budget: number,
+  excluded: string[] = [],
 ): OptimizerResult | null {
   if (budget < rules.stake || fixtures.length === 0) return null;
   const maxLines = Math.min(rules.maxLines, Math.floor(budget / rules.stake));
@@ -49,7 +53,7 @@ export function optimizeBudget(
   const maxD = Math.min(rules.maxDoubles, Math.floor(Math.log2(maxLines)), fixtures.length);
   const maxT = allowTriple ? Math.floor(Math.log(maxLines) / Math.log(3)) : 0;
 
-  const options = fixtures.map((f) => legOptions(f, (base[f.id] ?? [])[0] ?? "1", allowTriple));
+  const options = fixtures.map((f) => legOptions(f, (base[f.id] ?? [])[0] ?? "1", allowTriple, excluded.includes(f.id)));
   const NEG = -Infinity;
   // dp[d][t] = best sum of logCov using exactly d doubles and t triples over processed legs
   let dp: number[][] = Array.from({ length: maxD + 1 }, () => Array(maxT + 1).fill(NEG));

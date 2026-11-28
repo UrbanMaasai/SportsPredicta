@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { optimizeBudget } from "./optimizer";
-import { RULES, combinations, validateSlip } from "./jackpot";
-import { buildStrategy, modelProbabilities } from "./strategies";
-import type { Outcome, Selections } from "./types";
+import { RULES, combinations, validateSlip, type JackpotRules } from "./jackpot";
+import { buildStrategy, modelProbabilities, slipProbability } from "./strategies";
+import type { Fixture, Outcome, Selections } from "./types";
 import { coupon } from "../test/factories";
 
 const oddsSet = [
@@ -66,5 +66,53 @@ describe("smart budget optimiser", () => {
     const r = optimizeBudget(f13, buildStrategy("balanced", f13, 0), RULES.MID13, 99 * 128)!;
     expect(r.triples).toEqual([]);
     expect(Object.values(r.selections).every((p) => p.length <= 2)).toBe(true);
+  });
+});
+
+describe("optimizeBudget is exact and respects exclusions", () => {
+  // Brute force over every single/double/triple assignment on small coupons, under the same caps.
+  function brute(fixtures: Fixture[], base: Selections, rules: JackpotRules, budget: number, excluded: string[] = []) {
+    const maxLines = Math.min(rules.maxLines, Math.floor(budget / rules.stake));
+    let best = 0;
+    const kinds = rules.maxPicksPerLeg >= 3 ? 3 : 2;
+    const total = kinds ** fixtures.length;
+    for (let code = 0; code < total; code++) {
+      let c = code, lines = 1, doubles = 0, p = 1, ok = true;
+      for (const f of fixtures) {
+        const k = c % kinds;
+        c = Math.floor(c / kinds);
+        if (excluded.includes(f.id) && k > 0) { ok = false; break; }
+        const m = modelProbabilities(f);
+        const b = base[f.id][0];
+        const others = (["1", "X", "2"] as Outcome[]).filter((o) => o !== b).sort((x, y) => m[y] - m[x]);
+        const cover = k === 0 ? m[b] : k === 1 ? m[b] + m[others[0]] : 1;
+        lines *= k + 1;
+        if (k === 1) doubles++;
+        if (!excluded.includes(f.id)) p *= cover;
+      }
+      if (ok && lines <= maxLines && doubles <= rules.maxDoubles) best = Math.max(best, p);
+    }
+    return best;
+  }
+
+  it.each([99 * 4, 99 * 9, 99 * 30, 99 * 128])("matches brute force on a 7-leg coupon at KES %i", (budget) => {
+    const fx = coupon(7, (i) => ({ id: `o${i}`, odds: { home: 1.4 + i * 0.35, draw: 3.2 + (i % 3) * 0.2, away: 6 - i * 0.5 } }));
+    const base = Object.fromEntries(fx.map((f) => [f.id, ["1"] as Outcome[]]));
+    for (const rules of [RULES.MJP17, RULES.MID13]) {
+      const r = optimizeBudget(fx, base, rules, budget)!;
+      expect(r.probability).toBeCloseTo(brute(fx, base, rules, budget), 12);
+      expect(r.cost).toBeLessThanOrEqual(budget);
+    }
+  });
+
+  it("keeps excluded legs single and leaves them out of the probability", () => {
+    const fx = coupon(7, (i) => ({ id: `e${i}`, odds: { home: 2.6, draw: 3.1, away: 2.8 } }));
+    const base = Object.fromEntries(fx.map((f) => [f.id, ["1"] as Outcome[]]));
+    const excluded = ["e0", "e1"];
+    const r = optimizeBudget(fx, base, RULES.MJP17, 99 * 16, excluded)!;
+    for (const id of excluded) expect(r.selections[id]).toEqual(["1"]);
+    expect([...r.doubles, ...r.triples].some((id) => excluded.includes(id))).toBe(false);
+    expect(r.probability).toBeCloseTo(slipProbability(r.selections, fx, excluded), 12);
+    expect(r.probability).toBeCloseTo(brute(fx, base, RULES.MJP17, 99 * 16, excluded), 12);
   });
 });

@@ -440,7 +440,7 @@ export default function App() {
       <Suspense fallback={null}>
         {modals.isOpen("import") && <ImportModal open onClose={modals.close} kind={kind} onLoad={actions.loadCoupon} />}
         {modals.isOpen("export") && <ExportModal open onClose={modals.close} coupon={coupon} selections={selections} excluded={excluded} rules={rules} slipName={strategyLabel} />}
-        {modals.isOpen("budget") && <BudgetModal open onClose={modals.close} fixtures={fixtures} rules={rules} onApply={(s) => actions.setSelections(s)} />}
+        {modals.isOpen("budget") && <BudgetModal open onClose={modals.close} fixtures={fixtures} rules={rules} excluded={excluded} onApply={(s) => actions.setSelections(s)} />}
         {modals.isOpen("hedge") && <HedgeModal open onClose={modals.close} fixtures={fixtures} rules={rules} onUse={(s) => actions.setSelections(s)} />}
         {modals.isOpen("simulate") && <SimulatorModal open onClose={modals.close} fixtures={fixtures} selections={selections} excluded={excluded} rules={rules} />}
         {modals.isOpen("backtest") && <BacktestModal open onClose={modals.close} kind={kind} />}
