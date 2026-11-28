@@ -83,7 +83,7 @@ describe("coupon grid with fixtures that have no odds", () => {
     const { RULES } = await import("../domain/jackpot");
     const { toFixtures, sanitizeRaw } = await import("../domain/parser");
     const fx = toFixtures(sanitizeRaw([{ home: "Leeds", away: "Stoke", kickoff: kickoffAt(1) }]), "ocr", "g", new Date());
-    render(<CouponGrid fixtures={fx} selections={{}} excluded={[]} rules={RULES.MID13} now={Date.now()} onToggle={vi.fn()} onExclude={vi.fn()} onOpenMatch={vi.fn()} />);
+    render(<CouponGrid fixtures={fx} selections={{}} excluded={[]} rules={RULES.MID13} onToggle={vi.fn()} onExclude={vi.fn()} onOpenMatch={vi.fn()} />);
     expect(screen.getAllByText("no odds")).toHaveLength(3);
     expect(screen.getByRole("button", { name: "Leg 1 pick X (no odds)" })).toBeInTheDocument();
     expect(screen.queryByText("3.20")).not.toBeInTheDocument();

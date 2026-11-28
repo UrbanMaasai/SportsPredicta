@@ -44,6 +44,11 @@
 @layer components {
   .meta { @apply text-ink-3 text-xs; }
   .sep::before { content: "·"; @apply mx-1.5 text-line-strong; }
+  /* Meta rows: every item carries a separator; the row is shifted left and clipped by its parent, so the
+     separator at the start of each wrapped line falls outside and only separators between items show. */
+  .meta-list { @apply flex flex-wrap items-center; margin-left: -1rem; }
+  .meta-list > span { @apply relative; margin-left: 1rem; }
+  .meta-list > span::before { content: "·"; @apply absolute text-line-strong; left: -0.65rem; }
 
   .btn {
     @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-3 h-8 text-sm font-medium text-ink

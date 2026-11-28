@@ -12,7 +12,7 @@ describe("keyboard picking in the grid", () => {
   it("toggles picks with 1 / X / 2 on the focused leg and moves with the arrows", () => {
     const onToggle = vi.fn();
     const { container } = render(
-      <CouponGrid fixtures={fx} selections={{}} excluded={[]} rules={RULES.MID13} now={Date.now()} onToggle={onToggle} onExclude={vi.fn()} onOpenMatch={vi.fn()} />,
+      <CouponGrid fixtures={fx} selections={{}} excluded={[]} rules={RULES.MID13} onToggle={onToggle} onExclude={vi.fn()} onOpenMatch={vi.fn()} />,
     );
     const rows = container.querySelectorAll<HTMLTableRowElement>("tbody tr[data-fixture]");
     rows[0].focus();
@@ -29,7 +29,7 @@ describe("keyboard picking in the grid", () => {
   it("ignores pick keys with modifiers held", () => {
     const onToggle = vi.fn();
     const { container } = render(
-      <CouponGrid fixtures={fx} selections={{}} excluded={[]} rules={RULES.MID13} now={Date.now()} onToggle={onToggle} onExclude={vi.fn()} onOpenMatch={vi.fn()} />,
+      <CouponGrid fixtures={fx} selections={{}} excluded={[]} rules={RULES.MID13} onToggle={onToggle} onExclude={vi.fn()} onOpenMatch={vi.fn()} />,
     );
     const row = container.querySelector<HTMLTableRowElement>("tbody tr[data-fixture]")!;
     fireEvent.keyDown(row, { key: "1", ctrlKey: true });
