@@ -38,7 +38,7 @@ jobs:
       if: env.DD_API_KEY == '' || env.DD_APP_KEY == ''
       run: echo "::notice title=Datadog Synthetics skipped::Add the DD_API_KEY and DD_APP_KEY repository secrets to run Synthetic tests."
 
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v5
       if: env.DD_API_KEY != '' && env.DD_APP_KEY != ''
 
     # Run Synthetic tests within your GitHub workflow.

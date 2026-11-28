@@ -119,6 +119,19 @@ export function useJackpot() {
         rememberCoupon(coupon);
         replace(coupon.kind, { ...freshKindState(coupon.kind, new Date(), coupon), selections, excluded, strategy: "custom" });
       },
+      /**
+       * Swap in an updated version of the loaded coupon (same fixture ids, new market odds) without touching
+       * picks or undo history. Prices are recorded for the odds-drift tracker and the stored round is refreshed.
+       */
+      updateCoupon: (coupon: Coupon) => {
+        saveOddsHistory(recordSnapshots(loadOddsHistory(), coupon.fixtures));
+        rememberCoupon(coupon);
+        setStore((st) => {
+          const cur = st.byKind[coupon.kind];
+          if (cur.coupon.id !== coupon.id) return st;
+          return { ...st, byKind: { ...st.byKind, [coupon.kind]: { ...cur, coupon } } };
+        });
+      },
       resetSample: () => replace(kind, freshKindState(kind, new Date())),
       restoreSlip: (selections: Selections, excluded: string[], strategy: StrategyId | "custom") =>
         edit((s) => ({ ...s, selections, excluded, strategy })),

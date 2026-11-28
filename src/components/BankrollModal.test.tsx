@@ -88,6 +88,7 @@ describe("Backtest: past rounds and accuracy", () => {
     const acc = screen.getByRole("region", { name: "Prediction accuracy" });
     expect(within(acc).getByText(/13/, { selector: "span.num" })).toBeInTheDocument();
     expect(within(acc).getByText("Market prices only").closest("tr")).toHaveTextContent("38.5%");
+    expect(acc).toHaveTextContent("no real form data, so the model equals market prices");
   });
 
   it("explains a missing result instead of saving a half-settled round", async () => {
