@@ -50,6 +50,12 @@ export function useAuthAndSlips() {
     [user],
   );
 
+  /** Pick up slips and history written to this device outside the hook (a restored backup). */
+  const reloadLocal = useCallback(() => {
+    setSlips((cur) => mergeSlips(loadLocalSlips(), cur));
+    setRuns((cur) => mergeRuns(loadRuns(), cur));
+  }, []);
+
   const remove = useCallback(
     async (id: string) => {
       deleteLocalSlip(id);
@@ -72,6 +78,7 @@ export function useAuthAndSlips() {
     user,
     slips,
     save,
+    reloadLocal,
     runs,
     recordRun,
     remove,

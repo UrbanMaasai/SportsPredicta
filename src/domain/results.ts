@@ -218,3 +218,19 @@ export function pastRoundFromText(
   };
   return { coupon, results: parsed.results, unmatched: parsed.unmatched };
 }
+
+/** A match is assumed finished this long after kickoff (90 minutes, half-time and stoppages, with margin). */
+export const MATCH_DONE_MS = 2.5 * 3_600_000;
+
+/**
+ * Coupons whose matches have all finished but still miss results — worth a reminder to settle them.
+ * Coupons with unknown kickoff times are left out, since we can't tell whether they've been played.
+ */
+export function roundsAwaitingResults<T extends { coupon: Coupon; results: Results }>(rounds: T[], now = Date.now()): T[] {
+  return rounds.filter(({ coupon, results }) => {
+    const fx = coupon.fixtures;
+    if (fx.length === 0 || fx.some((f) => f.kickoffEstimated)) return false;
+    const last = Math.max(...fx.map((f) => new Date(f.kickoff).getTime()));
+    return last + MATCH_DONE_MS <= now && fx.some((f) => !results[f.id]);
+  });
+}

@@ -22,6 +22,7 @@ export function ResultsModal({
   current,
   currentSelections,
   slips,
+  initialCouponId,
   now = Date.now(),
 }: {
   open: boolean;
@@ -30,6 +31,8 @@ export function ResultsModal({
   current: Coupon;
   currentSelections: Selections;
   slips: Slip[];
+  /** Round to open on (e.g. one the "results due" reminder pointed at). */
+  initialCouponId?: string;
   /** Clock for deciding which fixtures have kicked off (injectable for tests). */
   now?: number;
 }) {
@@ -42,7 +45,9 @@ export function ResultsModal({
         .sort((a, b) => (b.coupon.fixtures[0]?.kickoff ?? "").localeCompare(a.coupon.fixtures[0]?.kickoff ?? "")),
     [rounds, kind],
   );
-  const [couponId, setCouponId] = useState<string | null>(() => (rounds[current.id] ? current.id : options[0]?.coupon.id ?? null));
+  const [couponId, setCouponId] = useState<string | null>(() =>
+    initialCouponId && rounds[initialCouponId] ? initialCouponId : rounds[current.id] ? current.id : (options[0]?.coupon.id ?? null),
+  );
   const round = couponId ? rounds[couponId] : undefined;
   const [paste, setPaste] = useState("");
   const [unmatched, setUnmatched] = useState<string[]>([]);

@@ -1,4 +1,4 @@
-import { useEffect, useState, lazy, Suspense } from "react";
+import { useEffect, useMemo, useState, lazy, Suspense } from "react";
 import type { JackpotKind, Slip } from "./domain/types";
 import { DEFAULT_PRIZES, type PrizeTable } from "./domain/jackpot";
 import { countdown } from "./domain/fixtures";
@@ -20,7 +20,10 @@ import { InsightsView } from "./components/views/InsightsView";
 import { decodeShare, shareFromHash } from "./domain/share";
 import { isCouponOpen } from "./domain/fixtures";
 import { useOnline, useUpdateReady } from "./lib/pwa";
-import { setPlaced } from "./domain/bankroll";
+import { kes } from "./lib/api";
+import { buildLedger, checkLimit, setPlaced } from "./domain/bankroll";
+import { roundsAwaitingResults } from "./domain/results";
+import { loadBankroll, loadRounds } from "./lib/storage";
 
 // Dialogs load on first open, keeping them out of the initial bundle.
 const dialogs = {
@@ -142,6 +145,21 @@ export default function App() {
   }, [prizes]);
 
   const { coupon, selections, excluded, strategy, doubles } = state;
+  const minute = Math.floor(now / 60_000);
+  // Re-read stored rounds each minute and whenever a dialog closes (Results may have settled one).
+  const awaiting = useMemo(
+    () => roundsAwaitingResults(Object.values(loadRounds()).filter((r) => r.coupon.kind === kind), minute * 60_000),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [kind, minute, modals.current],
+  );
+  const [resultsDismissed, setResultsDismissed] = useState(false);
+  const [resultsFor, setResultsFor] = useState<string | undefined>(undefined);
+  const stake = combinations(selections, coupon.fixtures) * rules.stake;
+  const limit = useMemo(
+    () => checkLimit(buildLedger(auth.slips, {}), loadBankroll().monthlyLimit, stake, minute * 60_000),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [auth.slips, stake, minute, modals.current],
+  );
   const fixtures = coupon.fixtures;
   const strategyLabel = strategy === "custom" ? "Custom" : STRATEGIES[strategy].label;
   const first = fixtures[0];
@@ -272,6 +290,24 @@ export default function App() {
           </div>
         )}
 
+        {awaiting.length > 0 && !resultsDismissed && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-surface px-4 py-2 text-sm" role="status">
+            <span>
+              <span className="font-medium">Results due:</span>{" "}
+              {awaiting.length === 1 ? awaiting[0].coupon.title : `${awaiting.length} ${rules.name} rounds`} {awaiting.length === 1 ? "has" : "have"} finished.
+              Settle {awaiting.length === 1 ? "it" : "them"} to grade your slips and update Bankroll.
+            </span>
+            <span className="flex gap-2">
+              <button className="btn h-7" onClick={() => (setResultsFor(awaiting[0].coupon.id), modals.open("results"))}>
+                Enter results
+              </button>
+              <button className="btn btn-ghost h-7" onClick={() => setResultsDismissed(true)}>
+                Later
+              </button>
+            </span>
+          </div>
+        )}
+
         {notice && (
           <div className="mb-4 flex items-center justify-between rounded-md border border-line bg-surface px-4 py-2 text-sm" role="status">
             <span>{notice}</span>
@@ -318,6 +354,11 @@ export default function App() {
               onPrizes={(p) => setPrizes((all) => ({ ...all, [kind]: p }))}
               onSave={saveSlip}
               strategyLabel={strategyLabel}
+              limitWarning={
+                limit.limit !== null && limit.exceeds
+                  ? `This slip costs ${kes(stake)}, more than the ${kes(limit.remaining ?? 0)} left of your ${kes(limit.limit)} monthly limit.`
+                  : undefined
+              }
             />
           </div>
         )}
@@ -343,7 +384,7 @@ export default function App() {
           <PortfolioModal open onClose={modals.close} coupon={coupon} currentSelections={selections} slips={auth.slips} />
         )}
         {modals.isOpen("results") && (
-          <ResultsModal open onClose={modals.close} kind={kind} current={coupon} currentSelections={selections} slips={auth.slips} />
+          <ResultsModal open onClose={() => (setResultsFor(undefined), modals.close())} initialCouponId={resultsFor} kind={kind} current={coupon} currentSelections={selections} slips={auth.slips} />
         )}
         {modals.isOpen("bankroll") && <BankrollModal open onClose={modals.close} slips={auth.slips} onUnplace={(s) => placeSlip(s, false)} />}
         {modals.isOpen("slips") && (
@@ -357,6 +398,7 @@ export default function App() {
             onReapply={(r) => generate(r.strategy, r.doubles)}
             onDelete={auth.remove}
             onPlace={placeSlip}
+            onRestored={(text) => (auth.reloadLocal(), setNotice(text))}
             syncLabel={
               auth.user
                 ? `Synced to Firestore as ${auth.user.email ?? auth.user.displayName}${auth.syncError ? ` · sync error: ${auth.syncError}` : ""}`
