@@ -77,9 +77,11 @@ describe("Backtest: past rounds and accuracy", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add a past round" }));
     const form = screen.getByRole("region", { name: "Add a past round" });
     const lines = Array.from({ length: 13 }, (_, i) => `Club${i} vs Side${i} 1.80 3.40 4.50`).join("\n");
-    await userEvent.type(within(form).getByLabelText(/Fixtures, one per line/), lines);
+    await userEvent.click(within(form).getByLabelText(/Fixtures, one per line/));
+    await userEvent.paste(lines);
     await userEvent.type(within(form).getByLabelText(/Date played/), "2026-10-04");
-    await userEvent.type(within(form).getByLabelText(/Results: a code/), "1X21X21X21X21");
+    await userEvent.click(within(form).getByLabelText(/Results: a code/));
+    await userEvent.paste("1X21X21X21X21");
     await userEvent.click(within(form).getByRole("button", { name: "Save round" }));
     expect(Object.keys(loadRounds())).toEqual(["MID13-past-2026-10-04"]);
     expect(screen.getByRole("button", { name: "My rounds (1)" })).toHaveAttribute("aria-pressed", "true");
@@ -93,7 +95,8 @@ describe("Backtest: past rounds and accuracy", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add a past round" }));
     const form = screen.getByRole("region", { name: "Add a past round" });
     const lines = Array.from({ length: 13 }, (_, i) => `Club${i} vs Side${i}`).join("\n");
-    await userEvent.type(within(form).getByLabelText(/Fixtures, one per line/), lines);
+    await userEvent.click(within(form).getByLabelText(/Fixtures, one per line/));
+    await userEvent.paste(lines);
     await userEvent.type(within(form).getByLabelText(/Date played/), "2026-10-04");
     await userEvent.type(within(form).getByLabelText(/Results: a code/), "1X2");
     await userEvent.click(within(form).getByRole("button", { name: "Save round" }));

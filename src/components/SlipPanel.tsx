@@ -173,7 +173,8 @@ export function SlipPanel({
             </>
           ) : (
             <ul className="space-y-1 text-sm text-bad">
-              {(issues.filter((i) => i.level === "error").map((i) => i.message).concat(sms.errors)).slice(0, 4).map((m) => (
+              {/* formatSms re-runs the same validation, so drop repeated messages. */}
+              {[...new Set(issues.filter((i) => i.level === "error").map((i) => i.message).concat(sms.errors))].slice(0, 4).map((m) => (
                 <li key={m}>{m}</li>
               ))}
             </ul>
