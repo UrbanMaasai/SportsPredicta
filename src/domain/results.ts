@@ -1,6 +1,7 @@
 import type { Coupon, Fixture, Outcome, Selections } from "./types";
 import type { JackpotRules } from "./jackpot";
 import type { HistoricalRound } from "./backtest";
+import { parseCouponText, toFixtures } from "./parser";
 
 /** Official full-time result per fixture id. Missing = not yet decided. */
 export type Results = Record<string, Outcome>;
@@ -171,4 +172,49 @@ export function applyFetchedResults(
     if (tiers.includes(tier) && typeof v === "number" && Number.isFinite(v) && v >= 0) payouts[tier] = Math.round(v);
   }
   return { results, payouts, unresolved: fixtures.length - Object.keys(results).length };
+}
+
+// ---------- Past rounds entered by hand ----------
+
+export interface PastRound {
+  coupon: Coupon;
+  results: Results;
+  /** Result lines that matched no fixture. */
+  unmatched: string[];
+}
+
+/**
+ * Build a settled round from a pasted coupon (one fixture per line, odds optional — the same format
+ * Import accepts) and its results (a 1/X/2 code in coupon order, or score lines). Used to add rounds
+ * that were never loaded in the app, so the backtest and accuracy report have real history to work on.
+ */
+export function pastRoundFromText(
+  kind: Coupon["kind"],
+  legs: number,
+  couponText: string,
+  resultsText: string,
+  date: Date,
+): PastRound {
+  const raw = parseCouponText(couponText, date);
+  if (raw.length !== legs) throw new Error(`Found ${raw.length} fixtures; this jackpot has ${legs}. Put one fixture per line.`);
+  const id = `${kind}-past-${date.toISOString().slice(0, 10)}`;
+  // No times on a pasted past coupon: place every match at 15:00 Nairobi time that day.
+  const kickoff = new Date(date);
+  kickoff.setUTCHours(12, 0, 0, 0);
+  const fixtures = toFixtures(
+    raw.map((r) => ({ ...r, kickoff: r.kickoff ?? kickoff.toISOString() })),
+    "text",
+    id,
+    kickoff,
+  );
+  const parsed = parseResults(resultsText, fixtures);
+  if (Object.keys(parsed.results).length === 0) throw new Error("No results recognised. Paste a code like 1X21X2… or lines like “Arsenal 2-1 Chelsea”.");
+  const coupon: Coupon = {
+    kind,
+    id,
+    title: `Past round · ${date.toLocaleDateString("en-KE", { day: "numeric", month: "short", year: "numeric" })}`,
+    fixtures,
+    fetchedAt: new Date().toISOString(),
+  };
+  return { coupon, results: parsed.results, unmatched: parsed.unmatched };
 }

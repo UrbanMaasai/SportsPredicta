@@ -147,3 +147,33 @@ export function mergeRuns(a: StrategyRun[], b: StrategyRun[]): StrategyRun[] {
   for (const r of [...a, ...b]) if (!map.has(r.id)) map.set(r.id, r);
   return [...map.values()].sort((x, y) => (x.at < y.at ? 1 : -1)).slice(0, MAX_RUNS);
 }
+
+/** Keep a round entered by hand (coupon plus results). Replaces any earlier copy with the same id. */
+export function saveSettledRound(coupon: Coupon, results: Results, payouts: Record<number, number> = {}): Record<string, StoredRound> {
+  const rounds = loadRounds();
+  rounds[coupon.id] = { coupon, results, payouts, updatedAt: new Date().toISOString() };
+  return saveRounds(rounds);
+}
+
+export function deleteRound(couponId: string): Record<string, StoredRound> {
+  const rounds = loadRounds();
+  delete rounds[couponId];
+  return saveRounds(rounds);
+}
+
+const KEY_BANKROLL = "sp.bankroll.v1";
+
+export interface BankrollSettings {
+  /** Monthly spending limit in KES; null = none. */
+  monthlyLimit: number | null;
+}
+
+export function loadBankroll(): BankrollSettings {
+  const b = safeGet<BankrollSettings>(KEY_BANKROLL);
+  const n = Number(b?.monthlyLimit);
+  return { monthlyLimit: Number.isFinite(n) && n > 0 ? n : null };
+}
+
+export function saveBankroll(b: BankrollSettings): void {
+  safeSet(KEY_BANKROLL, b);
+}

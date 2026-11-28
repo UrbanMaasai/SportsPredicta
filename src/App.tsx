@@ -20,6 +20,7 @@ import { InsightsView } from "./components/views/InsightsView";
 import { decodeShare, shareFromHash } from "./domain/share";
 import { isCouponOpen } from "./domain/fixtures";
 import { useOnline, useUpdateReady } from "./lib/pwa";
+import { setPlaced } from "./domain/bankroll";
 
 // Dialogs load on first open, keeping them out of the initial bundle.
 const dialogs = {
@@ -34,6 +35,7 @@ const dialogs = {
   SlipsModal: () => import("./components/modals/SlipsModal"),
   ResultsModal: () => import("./components/modals/ResultsModal"),
   PortfolioModal: () => import("./components/modals/PortfolioModal"),
+  BankrollModal: () => import("./components/modals/BankrollModal"),
 };
 const ImportModal = lazy(() => dialogs.ImportModal().then((m) => ({ default: m.ImportModal })));
 const ExportModal = lazy(() => dialogs.ExportModal().then((m) => ({ default: m.ExportModal })));
@@ -46,6 +48,7 @@ const MatchModal = lazy(() => dialogs.MatchModal().then((m) => ({ default: m.Mat
 const SlipsModal = lazy(() => dialogs.SlipsModal().then((m) => ({ default: m.SlipsModal })));
 const ResultsModal = lazy(() => dialogs.ResultsModal().then((m) => ({ default: m.ResultsModal })));
 const PortfolioModal = lazy(() => dialogs.PortfolioModal().then((m) => ({ default: m.PortfolioModal })));
+const BankrollModal = lazy(() => dialogs.BankrollModal().then((m) => ({ default: m.BankrollModal })));
 
 /**
  * Warm every dialog chunk once the page is idle (online only). Opening a dialog is then instant, and the
@@ -177,6 +180,12 @@ export default function App() {
     };
     auth.save(slip);
     setNotice(`Saved “${name}”${auth.user ? " to your account" : " on this device"}.`);
+  };
+
+  /** Record (or undo) that a saved slip was bought on SportPesa; its stake then counts in Bankroll. */
+  const placeSlip = (s: Slip, placed: boolean) => {
+    auth.save(setPlaced(s, placed, new Date().toISOString(), s.couponId === coupon.id ? fixtures : undefined));
+    setNotice(placed ? `Marked “${s.name}” as placed. Track it under Bankroll.` : `“${s.name}” is no longer counted as placed.`);
   };
 
   return (
@@ -336,6 +345,7 @@ export default function App() {
         {modals.isOpen("results") && (
           <ResultsModal open onClose={modals.close} kind={kind} current={coupon} currentSelections={selections} slips={auth.slips} />
         )}
+        {modals.isOpen("bankroll") && <BankrollModal open onClose={modals.close} slips={auth.slips} onUnplace={(s) => placeSlip(s, false)} />}
         {modals.isOpen("slips") && (
           <SlipsModal
             open
@@ -346,6 +356,7 @@ export default function App() {
             runs={auth.runs.filter((r) => r.kind === kind)}
             onReapply={(r) => generate(r.strategy, r.doubles)}
             onDelete={auth.remove}
+            onPlace={placeSlip}
             syncLabel={
               auth.user
                 ? `Synced to Firestore as ${auth.user.email ?? auth.user.displayName}${auth.syncError ? ` · sync error: ${auth.syncError}` : ""}`
