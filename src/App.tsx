@@ -21,7 +21,7 @@ import { decodeShare, shareFromHash } from "./domain/share";
 import { isCouponOpen } from "./domain/fixtures";
 import { useOnline, useUpdateReady } from "./lib/pwa";
 import { kes } from "./lib/api";
-import { buildLedger, checkLimit, setPlaced } from "./domain/bankroll";
+import { buildLedger, checkLimit, setPlaced, setShares } from "./domain/bankroll";
 import { roundsAwaitingResults } from "./domain/results";
 import { loadBankroll, loadRounds } from "./lib/storage";
 
@@ -398,6 +398,11 @@ export default function App() {
             onReapply={(r) => generate(r.strategy, r.doubles)}
             onDelete={auth.remove}
             onPlace={placeSlip}
+            onShare={(s, shares) => {
+              const next = setShares(s, shares);
+              auth.save(next);
+              setNotice(shares ? `“${s.name}” is split ${shares.total} ways; ${shares.mine} share${shares.mine === 1 ? " is" : "s are"} yours.` : `“${s.name}” is no longer shared.`);
+            }}
             onRestored={(text) => (auth.reloadLocal(), setNotice(text))}
             syncLabel={
               auth.user

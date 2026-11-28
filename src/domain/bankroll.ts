@@ -32,6 +32,36 @@ export function slipStake(slip: Pick<Slip, "kind" | "selections">, fixtures?: Fi
   return lines * rules.stake;
 }
 
+/** Your fraction of a slip: 1 unless it was split in group play. Invalid splits count as wholly yours. */
+export function shareOf(slip: Pick<Slip, "shares">): number {
+  const sh = slip.shares;
+  if (!sh || !Number.isInteger(sh.total) || !Number.isInteger(sh.mine) || sh.total < 1 || sh.mine < 1 || sh.mine > sh.total) return 1;
+  return sh.mine / sh.total;
+}
+
+/** Validate a split; `null` clears it. Returns a copy without undefined fields (Firestore rejects those). */
+export function setShares(slip: Slip, shares: { total: number; mine: number } | null, at = new Date().toISOString()): Slip {
+  const { shares: _old, ...rest } = slip;
+  void _old;
+  if (!shares || shares.total <= 1) return { ...rest, updatedAt: at };
+  const total = Math.round(shares.total);
+  const mine = Math.round(shares.mine);
+  if (total > 100 || mine < 1 || mine > total) throw new Error("Shares must be between 1 and the total (at most 100).");
+  return { ...rest, shares: { total, mine }, updatedAt: at };
+}
+
+/** What each person pays and would receive for a shared ticket, as text to send to the group. */
+export function splitSummary(slip: Slip, ticketStake: number, ticketWon?: number): string {
+  const total = slip.shares && shareOf(slip) < 1 ? slip.shares.total : 1;
+  const per = (n: number) => `KES ${Math.round(n / total).toLocaleString("en-KE")}`;
+  const lines = [
+    `${slip.name} (${RULES[slip.kind].name})`,
+    `Ticket: KES ${Math.round(ticketStake).toLocaleString("en-KE")}, split ${total} way${total === 1 ? "" : "s"}: ${per(ticketStake)} per share.`,
+  ];
+  if (ticketWon !== undefined) lines.push(ticketWon > 0 ? `Won KES ${Math.round(ticketWon).toLocaleString("en-KE")}: ${per(ticketWon)} per share.` : "No prize this round.");
+  return lines.join("\n");
+}
+
 /** A round as the bankroll needs it: the coupon's fixtures plus any results and payouts entered. */
 export interface SettlementRound {
   fixtures: Fixture[];
@@ -45,10 +75,16 @@ export interface LedgerEntry {
   kind: Slip["kind"];
   couponId: string;
   placedAt: string;
+  /** Your part of the stake (the whole ticket unless it was shared). */
   stake: number;
+  /** Whole-ticket stake and prize, before splitting. */
+  ticketStake: number;
+  ticketWon: number;
+  /** Your fraction of the ticket, 0–1. */
+  share: number;
   /** pending: results not all in, or the coupon isn't on this device. */
   status: "pending" | "settled";
-  /** Prize won; 0 while pending. */
+  /** Your part of the prize; 0 while pending. */
   won: number;
   /** True when the round is settled but some tier this slip reached has no payout entered. */
   payoutMissing: boolean;
@@ -69,15 +105,20 @@ export function buildLedger(slips: Slip[], rounds: Record<string, SettlementRoun
         const g = gradeSlip(s.selections, round.fixtures, round.results, rules);
         payoutMissing = g.tierHit !== null && !(round.payouts[g.tierHit] > 0);
       }
+      const share = shareOf(s);
+      const ticketStake = s.stake ?? slipStake(s, round?.fixtures);
       return {
         slipId: s.id,
         name: s.name,
         kind: s.kind,
         couponId: s.couponId,
         placedAt: s.placedAt,
-        stake: s.stake ?? slipStake(s, round?.fixtures),
+        stake: ticketStake * share,
+        ticketStake,
+        ticketWon: won,
+        share,
         status: settled ? ("settled" as const) : ("pending" as const),
-        won,
+        won: won * share,
         payoutMissing,
       };
     })

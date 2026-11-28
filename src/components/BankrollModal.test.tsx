@@ -104,3 +104,38 @@ describe("Backtest: past rounds and accuracy", () => {
     expect(loadRounds()).toEqual({});
   });
 });
+
+describe("Splitting a slip (group play)", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("records a split, shows your share, and rejects impossible ones", async () => {
+    const onShare = vi.fn();
+    const placed = setPlaced({ ...base, selections: { ...homes, m1: ["1", "X"], m2: ["1", "2"] } }, true);
+    render(<SlipsModal open onClose={vi.fn()} slips={[placed]} currentCouponId={c.id} onRestore={vi.fn()} onDelete={vi.fn()} syncLabel="" onShare={onShare} />);
+    await userEvent.click(screen.getByRole("button", { name: "Split" }));
+    const form = screen.getByRole("form", { name: "Split Homes" });
+    const [total, mine] = within(form).getAllByRole("spinbutton");
+    await userEvent.clear(total);
+    await userEvent.type(total, "4");
+    expect(form).toHaveTextContent(`Each share costs KES ${stake}`);
+    await userEvent.clear(mine);
+    await userEvent.type(mine, "5");
+    await userEvent.click(within(form).getByRole("button", { name: "Save split" }));
+    expect(within(form).getByRole("alert")).toHaveTextContent(/whole numbers/);
+    await userEvent.clear(mine);
+    await userEvent.type(mine, "1");
+    await userEvent.click(within(form).getByRole("button", { name: "Save split" }));
+    expect(onShare).toHaveBeenCalledWith(placed, { total: 4, mine: 1 });
+  });
+
+  it("shows the share in Slips and Bankroll", () => {
+    const shared = { ...setPlaced(base, true, "2026-11-10T08:00:00Z"), shares: { total: 3, mine: 1 } };
+    const { unmount } = render(<SlipsModal open onClose={vi.fn()} slips={[shared]} currentCouponId={c.id} onRestore={vi.fn()} onDelete={vi.fn()} syncLabel="" onShare={vi.fn()} />);
+    expect(screen.getByText(/Your share/)).toHaveTextContent("Your share 1/3 · KES 33");
+    expect(screen.getByRole("button", { name: "Copy split" })).toBeInTheDocument();
+    unmount();
+    render(<BankrollModal open onClose={vi.fn()} slips={[shared]} onUnplace={vi.fn()} now={now} />);
+    expect(screen.getByText("Homes").closest("tr")).toHaveTextContent(`Your share of a KES ${stake} ticket`);
+    expect(screen.getByText("Staked this month").nextSibling).toHaveTextContent("KES 33");
+  });
+});
