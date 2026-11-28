@@ -25,7 +25,22 @@ export function inSlump(form: FormResult[], threshold = SLUMP_THRESHOLD): boolea
 
 export type SlumpSide = "home" | "away" | "both";
 
+/**
+ * Form can be relied on when the source supplied it, or on the labelled sample coupon. On a real coupon
+ * whose source gave no results, the form strings are invented (seeded from the team name) and must not
+ * drive warnings or probabilities.
+ */
+export function formIsReal(f: Pick<Fixture, "formModelled" | "source">): boolean {
+  return !f.formModelled || f.source === "seed";
+}
+
+/** No import source supplies head-to-head results; outside the sample coupon they are always modelled. */
+export function h2hIsReal(f: Pick<Fixture, "source">): boolean {
+  return f.source === "seed";
+}
+
 export function slumpSide(f: Fixture, threshold = SLUMP_THRESHOLD): SlumpSide | null {
+  if (!formIsReal(f)) return null;
   const h = inSlump(f.homeForm, threshold);
   const a = inSlump(f.awayForm, threshold);
   if (h && a) return "both";

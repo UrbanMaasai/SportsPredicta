@@ -1,6 +1,6 @@
 import type { Fixture, Outcome, Selections, StrategyId } from "./types";
 import { impliedProbabilities, isDrawZone, oddsFor, predictability, rankOutcomes } from "./odds";
-import { inSlump, momentum } from "./form";
+import { formIsReal, inSlump, momentum } from "./form";
 import { sortOutcomes } from "./jackpot";
 
 export const STRATEGIES: Record<StrategyId, { label: string; blurb: string }> = {
@@ -15,6 +15,8 @@ export const STRATEGIES: Record<StrategyId, { label: string; blurb: string }> = 
  */
 export function modelProbabilities(f: Fixture): Record<Outcome, number> {
   const p = impliedProbabilities(f.odds);
+  // Invented form must not move real market prices.
+  if (!formIsReal(f)) return p;
   let shift = 0.07 * (momentum(f.homeForm) - momentum(f.awayForm));
   if (inSlump(f.homeForm)) shift -= 0.05;
   if (inSlump(f.awayForm)) shift += 0.05;

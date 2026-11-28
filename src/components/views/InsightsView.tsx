@@ -1,6 +1,6 @@
 import type { Fixture } from "../../domain/types";
 import { impliedProbabilities, overround, predictability } from "../../domain/odds";
-import { filterSlumps, momentum } from "../../domain/form";
+import { filterSlumps, formIsReal, momentum } from "../../domain/form";
 import { TrendLine } from "../charts/TrendLine";
 import { C } from "../charts/useD3";
 
@@ -10,13 +10,16 @@ export function InsightsView({ fixtures }: { fixtures: Fixture[] }) {
   const unpriced = fixtures.length - priced.length;
   const pred = priced.map((f) => ({ x: f.leg, y: predictability(f.odds) * 100 }));
   const draw = priced.map((f) => ({ x: f.leg, y: impliedProbabilities(f.odds).X * 100 }));
-  const mom = fixtures.map((f) => ({ x: f.leg, y: (momentum(f.homeForm) - momentum(f.awayForm)) * 50 }));
+  // Momentum only for legs whose form is real; invented form on imported coupons is left out.
+  const withForm = fixtures.filter(formIsReal);
+  const mom = withForm.map((f) => ({ x: f.leg, y: (momentum(f.homeForm) - momentum(f.awayForm)) * 50 }));
   const avgPred = pred.reduce((s, p) => s + p.y, 0) / (pred.length || 1);
   const avgMargin = priced.reduce((s, f) => s + overround(f.odds), 0) / (priced.length || 1);
   const leagues = Object.entries(
     fixtures.reduce<Record<string, number>>((acc, f) => ({ ...acc, [f.league]: (acc[f.league] ?? 0) + 1 }), {}),
   ).sort((a, b) => b[1] - a[1]);
-  const modelled = fixtures.some((f) => f.formModelled);
+  const modelled = withForm.some((f) => f.formModelled);
+  const noForm = fixtures.length - withForm.length;
 
   return (
     <div className="grid gap-4 lg:grid-cols-3">
@@ -78,20 +81,32 @@ export function InsightsView({ fixtures }: { fixtures: Fixture[] }) {
       <section className="panel lg:col-span-3">
         <div className="panel-h">Momentum differential (home − away)</div>
         <div className="p-4">
-          <TrendLine
-            label="Momentum differential by leg"
-            series={[{ name: "Momentum", color: C.away, values: mom }]}
-            yDomain={[-100, 100]}
-            xFormat={(v) => (Number.isInteger(v) ? `L${v}` : "")}
-            yFormat={(v) => `${Math.round(v)}`}
-            height={150}
-          />
+          {mom.length === 0 ? (
+            <p className="text-sm text-ink-2">The source supplied no recent results for these teams, so there is no form to compare.</p>
+          ) : (
+            <TrendLine
+              label="Momentum differential by leg"
+              series={[{ name: "Momentum", color: C.away, values: mom }]}
+              yDomain={[-100, 100]}
+              xFormat={(v) => (Number.isInteger(v) ? `L${v}` : "")}
+              yFormat={(v) => `${Math.round(v)}`}
+              height={150}
+            />
+          )}
           <p className="meta mt-2">
             Positive favours the home side's recent form.
             {modelled && (
               <>
                 <span className="sep" />
-                Form for some teams is modelled from market strength because the source did not supply it.
+                Sample coupon: form is illustrative, modelled from market strength.
+              </>
+            )}
+            {noForm > 0 && mom.length > 0 && (
+              <>
+                <span className="sep" />
+                <span className="text-warn">
+                  {noForm} leg{noForm === 1 ? "" : "s"} without form data left out
+                </span>
               </>
             )}
           </p>

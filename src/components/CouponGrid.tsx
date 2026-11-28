@@ -2,7 +2,7 @@ import { useMemo, useState, type KeyboardEvent } from "react";
 import type { Fixture, Outcome, Selections } from "../domain/types";
 import type { JackpotRules } from "../domain/jackpot";
 import { countdown } from "../domain/fixtures";
-import { currentStreak, filterSlumps, slumpSide } from "../domain/form";
+import { currentStreak, filterSlumps, formIsReal, slumpSide } from "../domain/form";
 import { formatOdds, isDrawZone, oddsFor, predictability } from "../domain/odds";
 import { FormSparkline } from "./charts/FormSparkline";
 
@@ -181,10 +181,16 @@ export function CouponGrid({
                   </div>
                 </td>
                 <td>
-                  <div className="space-y-1">
-                    <FormCell form={f.homeForm} slump={side === "home" || side === "both"} />
-                    <FormCell form={f.awayForm} slump={side === "away" || side === "both"} />
-                  </div>
+                  {formIsReal(f) ? (
+                    <div className="space-y-1">
+                      <FormCell form={f.homeForm} slump={side === "home" || side === "both"} />
+                      <FormCell form={f.awayForm} slump={side === "away" || side === "both"} />
+                    </div>
+                  ) : (
+                    <span className="meta" title="The source supplied no recent results for these teams">
+                      No form data
+                    </span>
+                  )}
                 </td>
                 <td className="whitespace-nowrap">
                   {!f.oddsMissing && (
