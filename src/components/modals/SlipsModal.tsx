@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { buildLedger, checkLimit, slipStake } from "../../domain/bankroll";
+import { loadBankroll } from "../../lib/storage";
 import type { Slip, StrategyRun } from "../../domain/types";
 import { RULES } from "../../domain/jackpot";
 import { STRATEGIES } from "../../domain/strategies";
@@ -19,6 +21,7 @@ export function SlipsModal({
   syncLabel,
   runs = [],
   onReapply,
+  onPlace,
 }: {
   open: boolean;
   onClose: () => void;
@@ -30,8 +33,14 @@ export function SlipsModal({
   /** Strategy runs for the active jackpot, newest first. */
   runs?: StrategyRun[];
   onReapply?: (r: StrategyRun) => void;
+  /** Mark a slip as bought on SportPesa (counted in Bankroll), or undo that. */
+  onPlace?: (s: Slip, placed: boolean) => void;
 }) {
   const [tab, setTab] = useState<"slips" | "history">("slips");
+  /** Slip waiting for a second click because placing it goes over the monthly limit. */
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const ledger = useMemo(() => buildLedger(slips, {}), [slips]);
+  const limit = loadBankroll().monthlyLimit;
   return (
     <Modal open={open} onClose={onClose} title={tab === "slips" ? "Saved slips" : "Strategy history"} subtitle={syncLabel}>
       <div className="mb-3">
@@ -72,9 +81,38 @@ export function SlipsModal({
                           Different coupon
                         </>
                       )}
+                      {s.placedAt && (
+                        <>
+                          <span className="sep" />
+                          <span className="text-good">Placed · {kes(s.stake ?? slipStake(s))}</span>
+                        </>
+                      )}
                     </p>
+                    {confirmId === s.id && (
+                      <p className="mt-1 text-sm text-bad" role="alert">
+                        {(() => {
+                          const c = checkLimit(ledger, limit, slipStake(s));
+                          return `This ${kes(slipStake(s))} stake takes you past your ${kes(c.limit ?? 0)} monthly limit (${kes(c.remaining ?? 0)} left). Click again to record it anyway.`;
+                        })()}
+                      </p>
+                    )}
                   </div>
-                  <div className="flex shrink-0 gap-1">
+                  <div className="flex shrink-0 flex-wrap justify-end gap-1">
+                    {onPlace && (
+                      <button
+                        className={`btn h-7 ${s.placedAt ? "btn-ghost" : ""}`}
+                        aria-pressed={Boolean(s.placedAt)}
+                        onClick={() => {
+                          if (s.placedAt) return onPlace(s, false);
+                          if (confirmId !== s.id && checkLimit(ledger, limit, slipStake(s)).exceeds) return setConfirmId(s.id);
+                          setConfirmId(null);
+                          onPlace(s, true);
+                        }}
+                        title="Record that you bought this slip on SportPesa, so Bankroll counts its stake and winnings"
+                      >
+                        {s.placedAt ? "Unmark placed" : confirmId === s.id ? "Place anyway" : "Mark placed"}
+                      </button>
+                    )}
                     <button className="btn h-7" disabled={!sameCoupon} onClick={() => (onRestore(s), onClose())} title={sameCoupon ? undefined : "This slip belongs to another coupon"}>
                       Restore
                     </button>
@@ -92,7 +130,7 @@ export function SlipsModal({
         (runs.length === 0 ? (
           <p className="text-sm text-ink-3">No strategy runs yet. Each Generate is recorded here.</p>
         ) : (
-          <table className="sports-grid">
+          <div className="min-w-0 max-w-full overflow-x-auto"><table className="sports-grid">
             <thead>
               <tr>
                 <th>When</th>
@@ -132,7 +170,7 @@ export function SlipsModal({
                 );
               })}
             </tbody>
-          </table>
+          </table></div>
         ))}
     </Modal>
   );

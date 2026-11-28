@@ -61,6 +61,10 @@ export interface Slip {
   excluded: string[];
   createdAt: string;
   updatedAt: string;
+  /** When you marked the slip as bought on SportPesa. Absent = not placed (just saved). */
+  placedAt?: string;
+  /** Stake in KES at the time it was placed. */
+  stake?: number;
 }
 
 /** One run of the strategy generator, kept as history. */

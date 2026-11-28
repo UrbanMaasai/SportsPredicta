@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import type { Coupon, JackpotKind, Outcome, Selections, Slip } from "../../domain/types";
 import { RULES } from "../../domain/jackpot";
 import { applyFetchedResults, gradeSlip, isSettled, parseResults, type Results } from "../../domain/results";
+import { slipWinnings } from "../../domain/bankroll";
 import { api, kes } from "../../lib/api";
 import { loadRounds, saveRoundResults, type StoredRound } from "../../lib/storage";
 import { Modal } from "../ui/Modal";
@@ -128,7 +129,7 @@ export function ResultsModal({
           </div>
 
           <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
-            <table className="sports-grid">
+            <div className="min-w-0 max-w-full overflow-x-auto"><table className="sports-grid">
               <thead>
                 <tr>
                   <th>#</th>
@@ -167,7 +168,7 @@ export function ResultsModal({
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
 
             <div className="space-y-4">
               <div>
@@ -266,7 +267,7 @@ export function ResultsModal({
             {rows.length === 0 ? (
               <p className="text-sm text-ink-3">No saved slips for this coupon.</p>
             ) : (
-              <table className="sports-grid">
+              <div className="min-w-0 max-w-full overflow-x-auto"><table className="sports-grid">
                 <thead>
                   <tr>
                     <th>Slip</th>
@@ -283,12 +284,7 @@ export function ResultsModal({
                 <tbody>
                   {rows.map((r) => {
                     const g = gradeSlip(r.selections, round.coupon.fixtures, round.results, rules);
-                    // Prize: each line pays the tier it reaches exactly (highest tier only).
-                    let won = 0;
-                    tiers.forEach((t, i) => {
-                      const above = i === 0 ? 0 : g.linesAtTier[tiers[i - 1]];
-                      won += (g.linesAtTier[t] - above) * (round.payouts[t] ?? 0);
-                    });
+                    const won = slipWinnings(r.selections, round.coupon.fixtures, round.results, rules, round.payouts);
                     const settled = g.decided === g.total;
                     return (
                       <tr key={r.key}>
@@ -309,7 +305,7 @@ export function ResultsModal({
                     );
                   })}
                 </tbody>
-              </table>
+              </table></div>
             )}
             <p className="meta mt-2">
               Correct counts the best line. Lines ≥ tier counts every combination line reaching that tier once all results are in.

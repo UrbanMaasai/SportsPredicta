@@ -77,6 +77,8 @@
       px-3 h-9 border-b border-line whitespace-nowrap;
   }
   .sports-grid td { @apply px-3 py-2 border-b border-line align-middle; }
+  /* Numbers and amounts never break mid-value ("KES" / "99"); wide tables scroll instead. */
+  .sports-grid td.num { @apply whitespace-nowrap; }
   .sports-grid tbody tr:hover td { @apply bg-canvas; }
   .sports-grid tr[data-excluded="true"] td { @apply opacity-45; }
 

@@ -1,0 +1,219 @@
+import { useMemo, useState } from "react";
+import type { Slip } from "../../domain/types";
+import { RULES } from "../../domain/jackpot";
+import { buildLedger, byMonth, checkLimit, monthKey, summarize } from "../../domain/bankroll";
+import { kes } from "../../lib/api";
+import { loadBankroll, loadRounds, saveBankroll } from "../../lib/storage";
+import { Modal } from "../ui/Modal";
+
+const monthLabel = (k: string) => {
+  const [y, m] = k.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString("en-KE", { month: "long", year: "numeric" });
+};
+const when = (iso: string) => new Date(iso).toLocaleDateString("en-KE", { day: "numeric", month: "short" });
+const signed = (n: number) => (n > 0 ? `+${kes(n)}` : n < 0 ? `−${kes(-n)}` : kes(0));
+
+/** Stakes and winnings for slips you marked as placed, with an optional monthly spending limit. */
+export function BankrollModal({
+  open,
+  onClose,
+  slips,
+  onUnplace,
+  now = Date.now(),
+}: {
+  open: boolean;
+  onClose: () => void;
+  slips: Slip[];
+  onUnplace: (s: Slip) => void;
+  now?: number;
+}) {
+  const [settings, setSettings] = useState(loadBankroll);
+  const [draft, setDraft] = useState(settings.monthlyLimit ? String(settings.monthlyLimit) : "");
+  const ledger = useMemo(() => {
+    const rounds = Object.fromEntries(
+      Object.entries(loadRounds()).map(([id, r]) => [id, { fixtures: r.coupon.fixtures, results: r.results, payouts: r.payouts }]),
+    );
+    return buildLedger(slips, rounds);
+  }, [slips]);
+  const months = useMemo(() => byMonth(ledger), [ledger]);
+  const total = summarize(ledger);
+  const limit = checkLimit(ledger, settings.monthlyLimit, 0, now);
+  const thisMonth = months.find((m) => m.month === monthKey(now))?.summary ?? summarize([]);
+  const usedShare = limit.limit ? Math.min(1, limit.spent / limit.limit) : 0;
+
+  const applyLimit = () => {
+    const n = Math.round(Number(draft));
+    const next = { monthlyLimit: Number.isFinite(n) && n > 0 ? n : null };
+    setSettings(next);
+    saveBankroll(next);
+    setDraft(next.monthlyLimit ? String(next.monthlyLimit) : "");
+  };
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      width="max-w-3xl"
+      title="Bankroll"
+      subtitle="What you staked and won on slips you marked as placed. Winnings count once a round is settled in Results with its prizes entered."
+    >
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="rounded-md border border-line px-3 py-2">
+          <p className="meta">Staked this month</p>
+          <p className="num text-lg font-semibold">{kes(thisMonth.staked)}</p>
+        </div>
+        <div className="rounded-md border border-line px-3 py-2">
+          <p className="meta">Won this month</p>
+          <p className="num text-lg font-semibold">{kes(thisMonth.won)}</p>
+        </div>
+        <div className="rounded-md border border-line px-3 py-2">
+          <p className="meta">Net this month</p>
+          <p className={`num text-lg font-semibold ${thisMonth.net > 0 ? "text-good" : thisMonth.net < 0 ? "text-bad" : ""}`}>{signed(thisMonth.net)}</p>
+        </div>
+      </div>
+
+      <section className="mt-4">
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            applyLimit();
+          }}
+        >
+          <label className="text-sm text-ink-2">
+            <span className="meta mb-1 block">Monthly spending limit (KES)</span>
+            <input
+              type="number"
+              min={0}
+              step={50}
+              inputMode="numeric"
+              className="input num w-40"
+              placeholder="No limit"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+            />
+          </label>
+          <button className="btn" type="submit">
+            Set limit
+          </button>
+          {settings.monthlyLimit && (
+            <button className="btn btn-ghost" type="button" onClick={() => (setDraft(""), setSettings({ monthlyLimit: null }), saveBankroll({ monthlyLimit: null }))}>
+              Remove limit
+            </button>
+          )}
+        </form>
+        {limit.limit !== null && (
+          <div className="mt-3">
+            <div
+              className="h-2 overflow-hidden rounded-full bg-line"
+              role="meter"
+              aria-label="Share of monthly limit used"
+              aria-valuemin={0}
+              aria-valuemax={limit.limit}
+              aria-valuenow={limit.spent}
+            >
+              <div className={`h-full ${limit.spent >= limit.limit ? "bg-bad" : usedShare >= 0.8 ? "bg-warn" : "bg-accent"}`} style={{ width: `${usedShare * 100}%` }} />
+            </div>
+            <p className={`mt-1 text-sm ${limit.spent >= limit.limit ? "text-bad" : usedShare >= 0.8 ? "text-warn" : "text-ink-2"}`} role="status">
+              {limit.spent >= limit.limit
+                ? `You have reached your ${kes(limit.limit)} limit for ${monthLabel(monthKey(now))}${limit.spent > limit.limit ? ` (over by ${kes(limit.spent - limit.limit)})` : ""}.`
+                : `${kes(limit.remaining ?? 0)} left of ${kes(limit.limit)} this month.`}
+            </p>
+          </div>
+        )}
+      </section>
+
+      <section className="mt-5">
+        <h3 className="mb-2 text-sm font-semibold">Placed slips</h3>
+        {ledger.length === 0 ? (
+          <p className="text-sm text-ink-3">
+            Nothing placed yet. After buying a slip on SportPesa, open <span className="font-medium">Slips</span> and choose{" "}
+            <span className="font-medium">Mark placed</span> so its stake is counted here.
+          </p>
+        ) : (
+          <div className="min-w-0 max-w-full overflow-x-auto"><table className="sports-grid">
+            <thead>
+              <tr>
+                <th>Placed</th>
+                <th>Slip</th>
+                <th className="text-right">Stake</th>
+                <th className="text-right">Won</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {ledger.map((e) => {
+                const slip = slips.find((s) => s.id === e.slipId);
+                return (
+                  <tr key={e.slipId}>
+                    <td className="num">{when(e.placedAt)}</td>
+                    <td>
+                      <span className="font-medium">{e.name}</span>
+                      <span className="meta block">
+                        {RULES[e.kind].shortName}
+                        <span className="sep" />
+                        {e.status === "settled" ? (e.payoutMissing ? "Settled · enter the prize in Results" : "Settled") : "Waiting for results"}
+                      </span>
+                    </td>
+                    <td className="num text-right">{kes(e.stake)}</td>
+                    <td className={`num text-right ${e.won > 0 ? "text-good" : "text-ink-3"}`}>{e.status === "settled" ? kes(e.won) : "—"}</td>
+                    <td className="text-right">
+                      {slip && (
+                        <button className="btn btn-ghost h-7 text-xs" onClick={() => onUnplace(slip)} aria-label={`Unmark ${e.name} as placed`}>
+                          Unmark
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table></div>
+        )}
+      </section>
+
+      {months.length > 0 && (
+        <section className="mt-5">
+          <h3 className="mb-2 text-sm font-semibold">By month</h3>
+          <div className="min-w-0 max-w-full overflow-x-auto"><table className="sports-grid">
+            <thead>
+              <tr>
+                <th>Month</th>
+                <th className="text-right">Slips</th>
+                <th className="text-right">Staked</th>
+                <th className="text-right">Won</th>
+                <th className="text-right">Net</th>
+              </tr>
+            </thead>
+            <tbody>
+              {months.map(({ month, summary }) => (
+                <tr key={month}>
+                  <td>{monthLabel(month)}</td>
+                  <td className="num text-right">{summary.placed}</td>
+                  <td className="num text-right">{kes(summary.staked)}</td>
+                  <td className="num text-right">{kes(summary.won)}</td>
+                  <td className={`num text-right ${summary.net > 0 ? "text-good" : summary.net < 0 ? "text-bad" : ""}`}>{signed(summary.net)}</td>
+                </tr>
+              ))}
+              <tr>
+                <td className="font-medium">All time</td>
+                <td className="num text-right">{total.placed}</td>
+                <td className="num text-right">{kes(total.staked)}</td>
+                <td className="num text-right">{kes(total.won)}</td>
+                <td className={`num text-right font-medium ${total.net > 0 ? "text-good" : total.net < 0 ? "text-bad" : ""}`}>{signed(total.net)}</td>
+              </tr>
+            </tbody>
+          </table></div>
+          {total.pending > 0 && (
+            <p className="meta mt-2">
+              <span className="num">{total.pending}</span> slip{total.pending === 1 ? " is" : "s are"} waiting for results; their winnings aren't counted yet.
+            </p>
+          )}
+        </section>
+      )}
+      <p className="meta mt-5">
+        Set a limit you can afford to lose. If betting stops being fun, take a break — help is available from Kenya's BCLB responsible gambling resources.
+      </p>
+    </Modal>
+  );
+}
