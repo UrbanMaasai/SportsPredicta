@@ -99,7 +99,7 @@ export function PortfolioModal({
         </p>
       )}
 
-      <table className="sports-grid mt-3">
+      <div className="min-w-0 max-w-full overflow-x-auto"><table className="sports-grid mt-3">
         <thead>
           <tr>
             <th>#</th>
@@ -138,7 +138,7 @@ export function PortfolioModal({
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
       <p className="meta mt-2">
         Covered = model probability that the leg’s result is in at least one slip. Multiplying these gives a ceiling of{" "}
         <span className="num">{oneIn(summary.ceiling)}</span>. The portfolio only reaches it if every combination is held.

@@ -86,7 +86,7 @@ export function SimulatorModal({
         <p className="meta">Tiers tracked: {tiers.sort((a, b) => b - a).join(" · ")}</p>
       </div>
 
-      <table className="sports-grid mt-3">
+      <div className="min-w-0 max-w-full overflow-x-auto"><table className="sports-grid mt-3">
         <thead>
           <tr>
             <th>#</th>
@@ -119,7 +119,7 @@ export function SimulatorModal({
             );
           })}
         </tbody>
-      </table>
+      </table></div>
     </Modal>
   );
 }
