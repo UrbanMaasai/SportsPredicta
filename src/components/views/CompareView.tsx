@@ -63,6 +63,7 @@ export function CompareView({
                 <td className="num text-ink-3">{r.fixture.leg}</td>
                 <td className="font-medium">
                   {r.fixture.home} <span className="text-ink-3">v</span> {r.fixture.away}
+                  {r.fixture.oddsMissing && <span className="meta block font-normal text-warn">No odds: picks treat it as evenly matched</span>}
                 </td>
                 {OUTS.map((o) => {
                   const c = r.conservative === o;
@@ -75,7 +76,7 @@ export function CompareView({
                         }`}
                         title={c && b ? "Both strategies" : c ? "Conservative" : b ? "Bold" : undefined}
                       >
-                        {formatOdds(oddsFor(r.fixture.odds, o))}
+                        {r.fixture.oddsMissing ? <span className="text-[11px]">{o}</span> : formatOdds(oddsFor(r.fixture.odds, o))}
                       </div>
                     </td>
                   );

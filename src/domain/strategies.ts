@@ -1,6 +1,6 @@
 import type { Fixture, Outcome, Selections, StrategyId } from "./types";
 import { impliedProbabilities, isDrawZone, oddsFor, predictability, rankOutcomes } from "./odds";
-import { inSlump, momentum } from "./form";
+import { formIsReal, inSlump, momentum } from "./form";
 import { sortOutcomes } from "./jackpot";
 
 export const STRATEGIES: Record<StrategyId, { label: string; blurb: string }> = {
@@ -15,6 +15,8 @@ export const STRATEGIES: Record<StrategyId, { label: string; blurb: string }> = 
  */
 export function modelProbabilities(f: Fixture): Record<Outcome, number> {
   const p = impliedProbabilities(f.odds);
+  // Invented form must not move real market prices.
+  if (!formIsReal(f)) return p;
   let shift = 0.07 * (momentum(f.homeForm) - momentum(f.awayForm));
   if (inSlump(f.homeForm)) shift -= 0.05;
   if (inSlump(f.awayForm)) shift += 0.05;
@@ -35,6 +37,8 @@ export function pickFavorite(f: Fixture): Outcome {
 }
 
 export function pickBalanced(f: Fixture): Outcome {
+  // Without real prices there is no draw zone or value to read; every strategy takes the same pick.
+  if (f.oddsMissing) return pickFavorite(f);
   const p = impliedProbabilities(f.odds);
   const m = modelProbabilities(f);
   const fav = rankOutcomes(f.odds)[0];
@@ -47,6 +51,7 @@ export function pickBalanced(f: Fixture): Outcome {
 }
 
 export function pickBold(f: Fixture): Outcome {
+  if (f.oddsMissing) return pickFavorite(f);
   const fav = rankOutcomes(f.odds)[0];
   const candidates = (["1", "X", "2"] as Outcome[]).filter((o) => o !== fav && oddsFor(f.odds, o) >= 2.5);
   const best = candidates.reduce<{ o: Outcome; e: number } | null>((acc, o) => {

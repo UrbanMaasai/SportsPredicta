@@ -20,7 +20,8 @@ import { InsightsView } from "./components/views/InsightsView";
 import { decodeShare, shareFromHash } from "./domain/share";
 import { isCouponOpen } from "./domain/fixtures";
 import { useOnline, useUpdateReady } from "./lib/pwa";
-import { kes } from "./lib/api";
+import { api, kes } from "./lib/api";
+import { applyOddsToFixtures } from "./domain/parser";
 import { buildLedger, checkLimit, setPlaced, setShares } from "./domain/bankroll";
 import { roundsAwaitingResults } from "./domain/results";
 import { loadBankroll, loadRounds } from "./lib/storage";
@@ -200,6 +201,35 @@ export default function App() {
     setNotice(`Saved “${name}”${auth.user ? " to your account" : " on this device"}.`);
   };
 
+  const [oddsBusy, setOddsBusy] = useState(false);
+  /**
+   * Look up current market odds for the loaded coupon's matches that haven't kicked off: fills legs without
+   * odds and records price moves for the odds-drift tracker. Picks are kept; regenerate to use new prices.
+   */
+  const refreshOdds = async () => {
+    const targets = fixtures.filter((f) => f.kickoffEstimated || new Date(f.kickoff).getTime() > Date.now());
+    if (targets.length === 0) return setNotice("Every match has kicked off, so the odds can no longer change.");
+    setOddsBusy(true);
+    try {
+      const res = await api.odds(targets.map((f) => ({ home: f.home, away: f.away, kickoff: f.kickoff })));
+      const up = applyOddsToFixtures(fixtures, targets.map((f) => f.id), res);
+      if (up.filled + up.moved > 0) actions.updateCoupon({ ...coupon, fixtures: up.fixtures });
+      const left = up.fixtures.filter((f) => f.oddsMissing).length;
+      const parts: string[] = [];
+      if (up.filled) parts.push(`Added market odds for ${up.filled} leg${up.filled === 1 ? "" : "s"}`);
+      if (up.moved) parts.push(`${up.filled ? "prices" : "Prices"} moved on ${up.moved} leg${up.moved === 1 ? "" : "s"} (see Odds drift)`);
+      setNotice(
+        parts.length === 0
+          ? "No new prices found. Try again closer to kickoff."
+          : `${parts.join("; ")}.${up.filled ? " Generate again to use them in your picks." : ""}${left ? ` ${left} still without odds.` : ""}`,
+      );
+    } catch (e) {
+      setNotice((e as Error).message);
+    } finally {
+      setOddsBusy(false);
+    }
+  };
+
   /** Record (or undo) that a saved slip was bought on SportPesa; its stake then counts in Bankroll. */
   const placeSlip = (s: Slip, placed: boolean) => {
     auth.save(setPlaced(s, placed, new Date().toISOString(), s.couponId === coupon.id ? fixtures : undefined));
@@ -251,9 +281,19 @@ export default function App() {
             </Meta>
           </div>
           {fixtures[0]?.source !== "seed" && (
-            <button className="btn btn-ghost h-7 text-xs" onClick={actions.resetSample}>
-              Reset to sample
-            </button>
+            <span className="flex gap-1">
+              <button
+                className="btn h-7 text-xs"
+                onClick={refreshOdds}
+                disabled={oddsBusy || !online}
+                title={online ? "Look up current 1X2 market odds for matches that haven't kicked off" : "Needs a connection"}
+              >
+                {oddsBusy ? "Searching odds…" : fixtures.some((f) => f.oddsMissing) ? "Find odds" : "Refresh odds"}
+              </button>
+              <button className="btn btn-ghost h-7 text-xs" onClick={actions.resetSample}>
+                Reset to sample
+              </button>
+            </span>
           )}
         </div>
 

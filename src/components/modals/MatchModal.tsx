@@ -1,6 +1,6 @@
 import type { Fixture, Outcome } from "../../domain/types";
 import { impliedProbabilities, overround, predictability } from "../../domain/odds";
-import { currentStreak, formPoints, slumpSide } from "../../domain/form";
+import { currentStreak, formIsReal, formPoints, h2hIsReal, slumpSide } from "../../domain/form";
 import { modelProbabilities } from "../../domain/strategies";
 import { tacticalProfile } from "../../domain/analytics";
 import { Modal } from "../ui/Modal";
@@ -29,10 +29,19 @@ export function MatchModal({ open, onClose, fixture }: { open: boolean; onClose:
           {fixture.league}
           <span className="sep" />
           <span className="num">{new Date(fixture.kickoff).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" })}</span>
-          <span className="sep" />
-          Margin <span className="num">{(overround(fixture.odds) * 100).toFixed(1)}%</span>
-          <span className="sep" />
-          Predictability <span className="num">{Math.round(predictability(fixture.odds) * 100)}</span>
+          {fixture.oddsMissing ? (
+            <>
+              <span className="sep" />
+              <span className="text-warn">No odds from the source</span>
+            </>
+          ) : (
+            <>
+              <span className="sep" />
+              Margin <span className="num">{(overround(fixture.odds) * 100).toFixed(1)}%</span>
+              <span className="sep" />
+              Predictability <span className="num">{Math.round(predictability(fixture.odds) * 100)}</span>
+            </>
+          )}
         </>
       }
     >
@@ -44,6 +53,12 @@ export function MatchModal({ open, onClose, fixture }: { open: boolean; onClose:
       <div className="grid gap-5 md:grid-cols-2">
         <section>
           <h3 className="mb-2 text-sm font-semibold">Probabilities</h3>
+          {fixture.oddsMissing && (
+            <p className="mb-2 text-sm text-warn">
+              The coupon printed no odds for this match, so these are placeholder chances for an even game, not market prices. Use{" "}
+              <span className="font-medium">Find market odds</span> in Import to fill them in.
+            </p>
+          )}
           <table className="w-full text-sm">
             <thead>
               <tr className="meta text-left">
@@ -59,7 +74,7 @@ export function MatchModal({ open, onClose, fixture }: { open: boolean; onClose:
                   <td className="py-1.5">
                     <span className="num text-ink-3">{o}</span> {label}
                   </td>
-                  <td className="num py-1.5 text-right">{(o === "1" ? fixture.odds.home : o === "X" ? fixture.odds.draw : fixture.odds.away).toFixed(2)}</td>
+                  <td className="num py-1.5 text-right">{fixture.oddsMissing ? "—" : (o === "1" ? fixture.odds.home : o === "X" ? fixture.odds.draw : fixture.odds.away).toFixed(2)}</td>
                   <td className="num py-1.5 text-right">{(p[o] * 100).toFixed(1)}%</td>
                   <td className={`num py-1.5 text-right ${m[o] - p[o] > 0.02 ? "text-good" : m[o] - p[o] < -0.02 ? "text-bad" : ""}`}>{(m[o] * 100).toFixed(1)}%</td>
                 </tr>
@@ -68,7 +83,9 @@ export function MatchModal({ open, onClose, fixture }: { open: boolean; onClose:
           </table>
 
           <h3 className="mb-2 mt-5 text-sm font-semibold">Form</h3>
-          {([["home", fixture.home, fixture.homeForm], ["away", fixture.away, fixture.awayForm]] as const).map(([k, name, form]) => {
+          {!formIsReal(fixture) ? (
+            <p className="text-sm text-ink-2">The source supplied no recent results for these teams, so form isn't shown or used in the probabilities.</p>
+          ) : ([["home", fixture.home, fixture.homeForm], ["away", fixture.away, fixture.awayForm]] as const).map(([k, name, form]) => {
             const s = currentStreak(form);
             return (
               <div key={k} className="flex items-center justify-between border-t border-line py-1.5 text-sm">
@@ -83,10 +100,14 @@ export function MatchModal({ open, onClose, fixture }: { open: boolean; onClose:
               </div>
             );
           })}
-          {fixture.formModelled && <p className="meta mt-1">Form modelled from market strength — the source did not supply results.</p>}
+          {fixture.formModelled && formIsReal(fixture) && <p className="meta mt-1">Sample coupon: form is illustrative, modelled from market strength.</p>}
 
           <h3 className="mb-2 mt-5 text-sm font-semibold">Head-to-head margins</h3>
-          <H2HChart margins={fixture.h2h} home={fixture.home} away={fixture.away} width={380} />
+          {h2hIsReal(fixture) ? (
+            <H2HChart margins={fixture.h2h} home={fixture.home} away={fixture.away} width={380} />
+          ) : (
+            <p className="text-sm text-ink-2">No head-to-head results from the source.</p>
+          )}
         </section>
         <section>
           <h3 className="mb-2 text-sm font-semibold">Tactical radar</h3>

@@ -16,5 +16,8 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["src/test/setup.ts"],
     css: false,
+    // Whole-app jsdom tests take 1–1.5 s locally and up to ~3× that on a busy CI runner; the 5 s default
+    // left too little headroom. A real hang still fails.
+    testTimeout: 15_000,
   },
 });

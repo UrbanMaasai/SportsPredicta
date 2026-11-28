@@ -2,7 +2,7 @@ import { useMemo, useState, type KeyboardEvent } from "react";
 import type { Fixture, Outcome, Selections } from "../domain/types";
 import type { JackpotRules } from "../domain/jackpot";
 import { countdown } from "../domain/fixtures";
-import { currentStreak, filterSlumps, slumpSide } from "../domain/form";
+import { currentStreak, filterSlumps, formIsReal, slumpSide } from "../domain/form";
 import { formatOdds, isDrawZone, oddsFor, predictability } from "../domain/odds";
 import { FormSparkline } from "./charts/FormSparkline";
 
@@ -181,19 +181,27 @@ export function CouponGrid({
                   </div>
                 </td>
                 <td>
-                  <div className="space-y-1">
-                    <FormCell form={f.homeForm} slump={side === "home" || side === "both"} />
-                    <FormCell form={f.awayForm} slump={side === "away" || side === "both"} />
-                  </div>
+                  {formIsReal(f) ? (
+                    <div className="space-y-1">
+                      <FormCell form={f.homeForm} slump={side === "home" || side === "both"} />
+                      <FormCell form={f.awayForm} slump={side === "away" || side === "both"} />
+                    </div>
+                  ) : (
+                    <span className="meta" title="The source supplied no recent results for these teams">
+                      No form data
+                    </span>
+                  )}
                 </td>
                 <td className="whitespace-nowrap">
-                  <div className="flex items-center gap-2">
-                    <div className="h-1.5 w-14 overflow-hidden rounded-full bg-sunken" aria-hidden>
-                      <div className="h-full rounded-full bg-accent" style={{ width: `${Math.round(pred * 100)}%` }} />
+                  {!f.oddsMissing && (
+                    <div className="flex items-center gap-2">
+                      <div className="h-1.5 w-14 overflow-hidden rounded-full bg-sunken" aria-hidden>
+                        <div className="h-full rounded-full bg-accent" style={{ width: `${Math.round(pred * 100)}%` }} />
+                      </div>
+                      <span className="num text-xs text-ink-2">{Math.round(pred * 100)}</span>
                     </div>
-                    <span className="num text-xs text-ink-2">{Math.round(pred * 100)}</span>
-                  </div>
-                  <span className="meta">{isDrawZone(f.odds) ? "Draw zone" : pred < 0.18 ? "Open game" : pred > 0.4 ? "Clear favourite" : "Lean"}</span>
+                  )}
+                  <span className="meta">{f.oddsMissing ? "No odds" : isDrawZone(f.odds) ? "Draw zone" : pred < 0.18 ? "Open game" : pred > 0.4 ? "Clear favourite" : "Lean"}</span>
                 </td>
                 {tiered && (
                   <td className="text-right">

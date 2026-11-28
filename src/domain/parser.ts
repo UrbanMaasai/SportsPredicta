@@ -209,3 +209,40 @@ export function applyLookedUpOdds(raw: RawFixture[], targets: number[], payload:
   }
   return { raw: next, filled };
 }
+
+export interface CouponOddsUpdate {
+  fixtures: Fixture[];
+  /** Fixtures that had no odds and now have market prices. */
+  filled: number;
+  /** Priced fixtures whose prices moved. */
+  moved: number;
+}
+
+/**
+ * Apply a market-odds lookup to a loaded coupon. `targets` maps each lookup position to a fixture id.
+ * Prices replace placeholders (clearing `oddsMissing`) or update earlier prices; implausible prices are
+ * ignored. Fixture ids are unchanged, so picks, exclusions and saved slips still line up.
+ */
+export function applyOddsToFixtures(fixtures: Fixture[], targets: string[], payload: unknown): CouponOddsUpdate {
+  const list = (payload as { odds?: unknown })?.odds;
+  const byId = new Map<string, Odds>();
+  for (const item of Array.isArray(list) ? list : []) {
+    const o = (item ?? {}) as Record<string, unknown>;
+    const id = targets[Number(o.index)];
+    const [h, d, a] = [Number(o.home), Number(o.draw), Number(o.away)];
+    if (id !== undefined && validOdds(h, d, a)) byId.set(id, { home: h, draw: d, away: a });
+  }
+  let filled = 0;
+  let moved = 0;
+  const next = fixtures.map((f) => {
+    const odds = byId.get(f.id);
+    if (!odds) return f;
+    if (f.oddsMissing) filled++;
+    else if (odds.home !== f.odds.home || odds.draw !== f.odds.draw || odds.away !== f.odds.away) moved++;
+    else return f;
+    const { oddsMissing: _m, ...rest } = f;
+    void _m;
+    return { ...rest, odds };
+  });
+  return { fixtures: next, filled, moved };
+}

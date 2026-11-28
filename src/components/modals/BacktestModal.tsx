@@ -3,6 +3,7 @@ import type { JackpotKind, StrategyId } from "../../domain/types";
 import { RULES } from "../../domain/jackpot";
 import { chronological, parseArchive, runBacktest, simulatedArchive, type HistoricalRound } from "../../domain/backtest";
 import { accuracyReport } from "../../domain/accuracy";
+import { formIsReal } from "../../domain/form";
 import { STRATEGIES } from "../../domain/strategies";
 import { kes, pct } from "../../lib/api";
 import { Modal } from "../ui/Modal";
@@ -68,6 +69,8 @@ export function BacktestModal({ open, onClose, kind }: { open: boolean; onClose:
   };
 
   const modelBeatsMarket = accuracy.legs > 0 && accuracy.brier.model < accuracy.brier.market;
+  // Without real form the model is the market (form is never invented into probabilities).
+  const anyRealForm = archive.some((r) => r.fixtures.some((f) => !f.oddsMissing && formIsReal(f)));
 
   return (
     <Modal
@@ -290,7 +293,11 @@ export function BacktestModal({ open, onClose, kind }: { open: boolean; onClose:
                 </table></div>
                 <p className="meta mt-1">
                   Lower Brier score and log loss are better.{" "}
-                  {modelBeatsMarket ? "The form adjustment improved on the market here." : "The form adjustment did not beat the market here."}
+                  {!anyRealForm
+                    ? "These rounds have no real form data, so the model equals market prices here."
+                    : modelBeatsMarket
+                      ? "The form adjustment improved on the market here."
+                      : "The form adjustment did not beat the market here."}
                   {accuracy.legs < 100 && " With fewer than 100 legs, differences are mostly noise."}
                 </p>
 

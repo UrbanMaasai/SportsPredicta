@@ -5,7 +5,9 @@ export function ConsensusView({ fixtures, onUse }: { fixtures: Fixture[]; onUse:
   const rows = consensus(fixtures);
   const models = Object.keys(CONSENSUS_MODELS);
   const tiers = { Unanimous: 0, Strong: 0, Split: 0 };
-  rows.forEach((r) => tiers[r.tier]++);
+  // With no odds every model reads the same placeholder prices, so their "agreement" means nothing.
+  rows.forEach((r) => !r.fixture.oddsMissing && tiers[r.tier]++);
+  const unpriced = rows.filter((r) => r.fixture.oddsMissing).length;
   return (
     <section className="panel">
       <div className="panel-h">
@@ -23,6 +25,14 @@ export function ConsensusView({ fixtures, onUse }: { fixtures: Fixture[]; onUse:
         <span className="num">{tiers.Strong}</span> strong
         <span className="sep" />
         <span className="num">{tiers.Split}</span> split
+        {unpriced > 0 && (
+          <>
+            <span className="sep" />
+            <span className="text-warn">
+              <span className="num">{unpriced}</span> without odds
+            </span>
+          </>
+        )}
         <span className="sep" />
         Models: {models.join(", ")}
       </p>
@@ -55,6 +65,12 @@ export function ConsensusView({ fixtures, onUse }: { fixtures: Fixture[]; onUse:
                   </td>
                 ))}
                 <td className="num text-center font-semibold text-accent">{r.pick}</td>
+                {r.fixture.oddsMissing ? (
+                  <td colSpan={2} className="text-sm text-warn">
+                    No odds: models can't be compared
+                  </td>
+                ) : (
+                  <>
                 <td className={r.tier === "Unanimous" ? "text-good" : r.tier === "Strong" ? "text-ink-2" : "text-warn"}>{r.tier}</td>
                 <td className="text-right">
                   <div className="inline-flex items-center gap-2">
@@ -64,6 +80,8 @@ export function ConsensusView({ fixtures, onUse }: { fixtures: Fixture[]; onUse:
                     <span className="num w-8 text-xs">{Math.round(r.confidence * 100)}</span>
                   </div>
                 </td>
+                  </>
+                )}
               </tr>
             ))}
           </tbody>
