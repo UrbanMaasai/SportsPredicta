@@ -64,23 +64,32 @@ export function decodeShare(encoded: string): DecodedShare {
   } catch {
     throw new Error("This share link is damaged or incomplete.");
   }
-  if (p?.v !== 1 || !(p.k in RULES) || !Array.isArray(p.f)) throw new Error("Unsupported share link.");
+  // A link can be hand-edited, so every field is checked for its type and size before it reaches the UI.
+  if (p?.v !== 1 || typeof p.k !== "string" || !Object.hasOwn(RULES, p.k) || !Array.isArray(p.f)) throw new Error("Unsupported share link.");
   if (p.f.length !== RULES[p.k].legs) throw new Error(`A ${RULES[p.k].shortName} link must carry ${RULES[p.k].legs} fixtures.`);
   const id = `${p.k}-share-${hash(encoded).toString(36)}`;
   const selections: Selections = {};
   const excluded: string[] = [];
-  const fixtures = p.f.map(([home, away, league, kickoff, [h, d, a], picks, ex, est, noOdds], i) => {
-    if (typeof home !== "string" || typeof away !== "string" || isNaN(Date.parse(kickoff)) || ![h, d, a].every((o) => o > 1)) {
-      throw new Error(`Fixture ${i + 1} in the link is invalid.`);
-    }
+  const text = (v: unknown, max: number) => (typeof v === "string" && v.trim() && v.length <= max ? v.trim() : null);
+  const price = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 1 && v < 1000 ? v : null);
+  const fixtures = p.f.map((row: unknown, i) => {
+    const bad = () => new Error(`Fixture ${i + 1} in the link is invalid.`);
+    if (!Array.isArray(row) || !Array.isArray(row[4])) throw bad();
+    const [rawHome, rawAway, rawLeague, rawKickoff, [rh, rd, ra], picks, ex, est, noOdds] = row as unknown[] & [unknown, unknown, unknown, unknown, unknown[]];
+    const home = text(rawHome, 80);
+    const away = text(rawAway, 80);
+    const kickoff = typeof rawKickoff === "string" && !isNaN(Date.parse(rawKickoff)) ? rawKickoff : null;
+    const [h, d, a] = [price(rh), price(rd), price(ra)];
+    if (!home || !away || !kickoff || h === null || d === null || a === null) throw bad();
+    const league = text(rawLeague, 80) ?? "—";
     const fid = `${id}-${i + 1}`;
-    selections[fid] = [...new Set([...String(picks)].filter((c): c is Outcome => c === "1" || c === "X" || c === "2"))];
-    if (ex) excluded.push(fid);
+    selections[fid] = [...new Set([...String(picks ?? "")].filter((c): c is Outcome => c === "1" || c === "X" || c === "2"))];
+    if (ex === 1) excluded.push(fid);
     const fx = enrichFixture({ id: fid, leg: i + 1, home, away, league, kickoff, odds: { home: h, draw: d, away: a }, source: "import" });
-    return { ...fx, ...(est ? { kickoffEstimated: true } : {}), ...(noOdds ? { oddsMissing: true } : {}) };
+    return { ...fx, ...(est === 1 ? { kickoffEstimated: true } : {}), ...(noOdds === 1 ? { oddsMissing: true } : {}) };
   });
   return {
-    coupon: { kind: p.k, id, title: String(p.t ?? RULES[p.k].name), fixtures, fetchedAt: new Date().toISOString() },
+    coupon: { kind: p.k, id, title: text(p.t, 120) ?? RULES[p.k].name, fixtures, fetchedAt: new Date().toISOString() },
     selections,
     excluded,
   };
