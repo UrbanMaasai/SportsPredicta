@@ -43,5 +43,5 @@ export function RadarChart({ axes, size = 240 }: { axes: RadarAxis[]; size?: num
     },
     [JSON.stringify(axes), size],
   );
-  return <svg ref={ref} width={size} height={size} role="img" aria-label="Tactical radar" />;
+  return <svg ref={ref} viewBox={`0 0 ${size} ${size}`} width={size} className="h-auto max-w-full" role="img" aria-label="Tactical radar" />;
 }
