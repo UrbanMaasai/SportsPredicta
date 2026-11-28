@@ -63,8 +63,10 @@ export interface Slip {
   updatedAt: string;
   /** When you marked the slip as bought on SportPesa. Absent = not placed (just saved). */
   placedAt?: string;
-  /** Stake in KES at the time it was placed. */
+  /** Stake in KES at the time it was placed (the whole ticket, before any split). */
   stake?: number;
+  /** Group play: the ticket was split into `total` equal shares, of which `mine` are yours. Absent = all yours. */
+  shares?: { total: number; mine: number };
 }
 
 /** One run of the strategy generator, kept as history. */

@@ -153,6 +153,13 @@ export function BankrollModal({
                         {RULES[e.kind].shortName}
                         <span className="sep" />
                         {e.status === "settled" ? (e.payoutMissing ? "Settled · enter the prize in Results" : "Settled") : "Waiting for results"}
+                        {e.share < 1 && (
+                          <>
+                            <span className="sep" />
+                            Your share of a {kes(e.ticketStake)} ticket
+                            {e.status === "settled" && e.ticketWon > 0 ? ` that won ${kes(e.ticketWon)}` : ""}
+                          </>
+                        )}
                       </span>
                     </td>
                     <td className="num text-right">{kes(e.stake)}</td>

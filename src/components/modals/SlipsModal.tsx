@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { buildLedger, checkLimit, slipStake } from "../../domain/bankroll";
+import { buildLedger, checkLimit, shareOf, slipStake, splitSummary } from "../../domain/bankroll";
 import { exportBackup, loadBankroll, restoreBackup } from "../../lib/storage";
-import { download } from "../../lib/api";
+import { copyText, download } from "../../lib/api";
 import type { Slip, StrategyRun } from "../../domain/types";
 import { RULES } from "../../domain/jackpot";
 import { STRATEGIES } from "../../domain/strategies";
@@ -24,6 +24,7 @@ export function SlipsModal({
   onReapply,
   onPlace,
   onRestored,
+  onShare,
 }: {
   open: boolean;
   onClose: () => void;
@@ -37,6 +38,8 @@ export function SlipsModal({
   onReapply?: (r: StrategyRun) => void;
   /** Mark a slip as bought on SportPesa (counted in Bankroll), or undo that. */
   onPlace?: (s: Slip, placed: boolean) => void;
+  /** Group play: record how the ticket was split, or `null` to clear the split. */
+  onShare?: (s: Slip, shares: { total: number; mine: number } | null) => void;
   /** Called after a backup was merged into this device, with a summary for the user. */
   onRestored?: (summary: string) => void;
 }) {
@@ -46,6 +49,12 @@ export function SlipsModal({
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const ledger = useMemo(() => buildLedger(slips, {}), [slips]);
   const limit = loadBankroll().monthlyLimit;
+  /** Your part of a slip's stake (group play splits the ticket). */
+  const myStake = (s: Slip) => slipStake(s) * shareOf(s);
+  const [splitId, setSplitId] = useState<string | null>(null);
+  const [draft, setDraft] = useState({ total: "2", mine: "1" });
+  const [splitError, setSplitError] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
   return (
     <Modal open={open} onClose={onClose} title={tab === "slips" ? "Saved slips" : tab === "history" ? "Strategy history" : "Backup and restore"} subtitle={syncLabel}>
       <div className="mb-3">
@@ -93,12 +102,68 @@ export function SlipsModal({
                           <span className="text-good">Placed · {kes(s.stake ?? slipStake(s))}</span>
                         </>
                       )}
+                      {shareOf(s) < 1 && s.shares && (
+                        <>
+                          <span className="sep" />
+                          <span>
+                            Your share <span className="num">{s.shares.mine}/{s.shares.total}</span> · {kes(myStake(s))}
+                          </span>
+                        </>
+                      )}
                     </p>
+                    {splitId === s.id && onShare && (
+                      <form
+                        className="mt-2 flex flex-wrap items-end gap-2"
+                        aria-label={`Split ${s.name}`}
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const total = Number(draft.total);
+                          const mine = Number(draft.mine);
+                          if (!Number.isInteger(total) || !Number.isInteger(mine) || total < 1 || total > 100 || mine < 1 || mine > total) {
+                            return setSplitError("Use whole numbers: total shares from 1 to 100, and yours from 1 to the total.");
+                          }
+                          onShare(s, total <= 1 ? null : { total, mine });
+                          setSplitId(null);
+                          setSplitError(null);
+                        }}
+                      >
+                        <label className="text-xs text-ink-2">
+                          <span className="block">Shares in total</span>
+                          <input type="number" min={1} max={100} inputMode="numeric" className="input num h-8 w-20" value={draft.total} onChange={(e) => setDraft((d) => ({ ...d, total: e.target.value }))} />
+                        </label>
+                        <label className="text-xs text-ink-2">
+                          <span className="block">Yours</span>
+                          <input type="number" min={1} max={100} inputMode="numeric" className="input num h-8 w-20" value={draft.mine} onChange={(e) => setDraft((d) => ({ ...d, mine: e.target.value }))} />
+                        </label>
+                        <button className="btn btn-primary h-8" type="submit">
+                          Save split
+                        </button>
+                        {s.shares && (
+                          <button className="btn btn-ghost h-8" type="button" onClick={() => (onShare(s, null), setSplitId(null))}>
+                            Not shared
+                          </button>
+                        )}
+                        <p className="meta w-full">
+                          {(() => {
+                            const t = Number(draft.total);
+                            const m = Number(draft.mine);
+                            return t >= 1 && m >= 1 && m <= t
+                              ? `Each share costs ${kes(slipStake(s) / t)}. Bankroll counts your ${m} share${m === 1 ? "" : "s"}: ${kes((slipStake(s) * m) / t)}.`
+                              : "";
+                          })()}
+                        </p>
+                        {splitError && (
+                          <p className="w-full text-sm text-bad" role="alert">
+                            {splitError}
+                          </p>
+                        )}
+                      </form>
+                    )}
                     {confirmId === s.id && (
                       <p className="mt-1 text-sm text-bad" role="alert">
                         {(() => {
-                          const c = checkLimit(ledger, limit, slipStake(s));
-                          return `This ${kes(slipStake(s))} stake takes you past your ${kes(c.limit ?? 0)} monthly limit (${kes(c.remaining ?? 0)} left). Click again to record it anyway.`;
+                          const c = checkLimit(ledger, limit, myStake(s));
+                          return `This ${kes(myStake(s))} stake takes you past your ${kes(c.limit ?? 0)} monthly limit (${kes(c.remaining ?? 0)} left). Click again to record it anyway.`;
                         })()}
                       </p>
                     )}
@@ -110,13 +175,41 @@ export function SlipsModal({
                         aria-pressed={Boolean(s.placedAt)}
                         onClick={() => {
                           if (s.placedAt) return onPlace(s, false);
-                          if (confirmId !== s.id && checkLimit(ledger, limit, slipStake(s)).exceeds) return setConfirmId(s.id);
+                          if (confirmId !== s.id && checkLimit(ledger, limit, myStake(s)).exceeds) return setConfirmId(s.id);
                           setConfirmId(null);
                           onPlace(s, true);
                         }}
                         title="Record that you bought this slip on SportPesa, so Bankroll counts its stake and winnings"
                       >
                         {s.placedAt ? "Unmark placed" : confirmId === s.id ? "Place anyway" : "Mark placed"}
+                      </button>
+                    )}
+                    {onShare && (
+                      <button
+                        className="btn btn-ghost h-7"
+                        aria-expanded={splitId === s.id}
+                        onClick={() => {
+                          setSplitError(null);
+                          setDraft({ total: String(s.shares?.total ?? 2), mine: String(s.shares?.mine ?? 1) });
+                          setSplitId(splitId === s.id ? null : s.id);
+                        }}
+                        title="Group play: record how many shares this ticket was split into"
+                      >
+                        Split
+                      </button>
+                    )}
+                    {s.shares && shareOf(s) < 1 && (
+                      <button
+                        className="btn btn-ghost h-7"
+                        onClick={async () => {
+                          if (await copyText(splitSummary(s, s.stake ?? slipStake(s)))) {
+                            setCopiedId(s.id);
+                            setTimeout(() => setCopiedId(null), 1500);
+                          }
+                        }}
+                        title="Copy what each person pays, to send to your group"
+                      >
+                        {copiedId === s.id ? "Copied" : "Copy split"}
                       </button>
                     )}
                     <button className="btn h-7" disabled={!sameCoupon} onClick={() => (onRestore(s), onClose())} title={sameCoupon ? undefined : "This slip belongs to another coupon"}>

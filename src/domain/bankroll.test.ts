@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildLedger, byMonth, checkLimit, monthKey, setPlaced, slipStake, slipWinnings, summarize } from "./bankroll";
+import { buildLedger, byMonth, checkLimit, monthKey, setPlaced, setShares, shareOf, slipStake, slipWinnings, splitSummary, summarize } from "./bankroll";
 import { accuracyReport } from "./accuracy";
 import { chronological, parseArchive, runBacktest, simulatedArchive, type HistoricalRound } from "./backtest";
 import { pastRoundFromText } from "./results";
@@ -157,5 +157,30 @@ describe("pastRoundFromText", () => {
     expect(Object.values(r.results)).toEqual(["1"]);
     expect(r.unmatched).toEqual(["Nobody 1-1 Else"]);
     expect(() => pastRoundFromText("MID13", 13, "A vs B 2 3 4", "1", new Date())).toThrow(/Found 1 fixtures/);
+  });
+});
+
+describe("group play", () => {
+  it("counts only your share of the stake and the prize", () => {
+    const shared = setShares(setPlaced(slip(), true, "2026-11-02T08:00:00Z", fx), { total: 4, mine: 1 });
+    const results = Object.fromEntries(fx.map((f) => [f.id, "1" as Outcome]));
+    const [e] = buildLedger([shared], { c1: { fixtures: fx, results, payouts: { 13: 1_000_000 } } });
+    expect(e).toMatchObject({ share: 0.25, ticketStake: rules.stake, stake: rules.stake / 4, ticketWon: 1_000_000, won: 250_000 });
+    expect(checkLimit([e], 1000, 0, new Date("2026-11-20")).spent).toBe(rules.stake / 4);
+  });
+
+  it("validates splits and clears them without leaving undefined fields", () => {
+    expect(shareOf(slip())).toBe(1);
+    expect(shareOf(slip({ shares: { total: 3, mine: 5 } }))).toBe(1);
+    expect(() => setShares(slip(), { total: 4, mine: 5 })).toThrow(/between 1 and the total/);
+    const cleared = setShares(setShares(slip(), { total: 3, mine: 2 }), null);
+    expect("shares" in cleared).toBe(false);
+    expect("shares" in setShares(slip(), { total: 1, mine: 1 })).toBe(false);
+  });
+
+  it("writes a summary to send to the group", () => {
+    const s = setShares(slip({ name: "Office pool" }), { total: 4, mine: 1 });
+    expect(splitSummary(s, 396)).toBe("Office pool (Midweek Jackpot)\nTicket: KES 396, split 4 ways: KES 99 per share.");
+    expect(splitSummary(s, 396, 1_000_000)).toMatch(/Won KES 1,000,000: KES 250,000 per share\.$/);
   });
 });

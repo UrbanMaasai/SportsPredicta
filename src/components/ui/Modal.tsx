@@ -64,7 +64,7 @@ export function Modal({
         tabIndex={-1}
         className={`panel w-full ${width} shadow-xl focus:outline-none`}
       >
-        <header className="flex items-start justify-between gap-4 border-b border-line px-5 py-3.5">
+        <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-3.5">
           <div>
             <h2 id={titleId} className="text-base font-semibold">{title}</h2>
             {subtitle && <p className="meta mt-0.5">{subtitle}</p>}
@@ -72,7 +72,7 @@ export function Modal({
           <button className="btn btn-ghost h-7 px-2" onClick={onClose} aria-label="Close">
             ✕
           </button>
-        </header>
+        </div>
         <div className="px-5 py-4">{children}</div>
         {footer && <footer className="flex justify-end gap-2 border-t border-line px-5 py-3">{footer}</footer>}
       </div>
