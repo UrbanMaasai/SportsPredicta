@@ -29,10 +29,19 @@ export function MatchModal({ open, onClose, fixture }: { open: boolean; onClose:
           {fixture.league}
           <span className="sep" />
           <span className="num">{new Date(fixture.kickoff).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" })}</span>
-          <span className="sep" />
-          Margin <span className="num">{(overround(fixture.odds) * 100).toFixed(1)}%</span>
-          <span className="sep" />
-          Predictability <span className="num">{Math.round(predictability(fixture.odds) * 100)}</span>
+          {fixture.oddsMissing ? (
+            <>
+              <span className="sep" />
+              <span className="text-warn">No odds from the source</span>
+            </>
+          ) : (
+            <>
+              <span className="sep" />
+              Margin <span className="num">{(overround(fixture.odds) * 100).toFixed(1)}%</span>
+              <span className="sep" />
+              Predictability <span className="num">{Math.round(predictability(fixture.odds) * 100)}</span>
+            </>
+          )}
         </>
       }
     >
@@ -44,6 +53,12 @@ export function MatchModal({ open, onClose, fixture }: { open: boolean; onClose:
       <div className="grid gap-5 md:grid-cols-2">
         <section>
           <h3 className="mb-2 text-sm font-semibold">Probabilities</h3>
+          {fixture.oddsMissing && (
+            <p className="mb-2 text-sm text-warn">
+              The coupon printed no odds for this match, so these are placeholder chances for an even game, not market prices. Use{" "}
+              <span className="font-medium">Find market odds</span> in Import to fill them in.
+            </p>
+          )}
           <table className="w-full text-sm">
             <thead>
               <tr className="meta text-left">
@@ -59,7 +74,7 @@ export function MatchModal({ open, onClose, fixture }: { open: boolean; onClose:
                   <td className="py-1.5">
                     <span className="num text-ink-3">{o}</span> {label}
                   </td>
-                  <td className="num py-1.5 text-right">{(o === "1" ? fixture.odds.home : o === "X" ? fixture.odds.draw : fixture.odds.away).toFixed(2)}</td>
+                  <td className="num py-1.5 text-right">{fixture.oddsMissing ? "—" : (o === "1" ? fixture.odds.home : o === "X" ? fixture.odds.draw : fixture.odds.away).toFixed(2)}</td>
                   <td className="num py-1.5 text-right">{(p[o] * 100).toFixed(1)}%</td>
                   <td className={`num py-1.5 text-right ${m[o] - p[o] > 0.02 ? "text-good" : m[o] - p[o] < -0.02 ? "text-bad" : ""}`}>{(m[o] * 100).toFixed(1)}%</td>
                 </tr>

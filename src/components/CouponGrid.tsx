@@ -187,13 +187,15 @@ export function CouponGrid({
                   </div>
                 </td>
                 <td className="whitespace-nowrap">
-                  <div className="flex items-center gap-2">
-                    <div className="h-1.5 w-14 overflow-hidden rounded-full bg-sunken" aria-hidden>
-                      <div className="h-full rounded-full bg-accent" style={{ width: `${Math.round(pred * 100)}%` }} />
+                  {!f.oddsMissing && (
+                    <div className="flex items-center gap-2">
+                      <div className="h-1.5 w-14 overflow-hidden rounded-full bg-sunken" aria-hidden>
+                        <div className="h-full rounded-full bg-accent" style={{ width: `${Math.round(pred * 100)}%` }} />
+                      </div>
+                      <span className="num text-xs text-ink-2">{Math.round(pred * 100)}</span>
                     </div>
-                    <span className="num text-xs text-ink-2">{Math.round(pred * 100)}</span>
-                  </div>
-                  <span className="meta">{isDrawZone(f.odds) ? "Draw zone" : pred < 0.18 ? "Open game" : pred > 0.4 ? "Clear favourite" : "Lean"}</span>
+                  )}
+                  <span className="meta">{f.oddsMissing ? "No odds" : isDrawZone(f.odds) ? "Draw zone" : pred < 0.18 ? "Open game" : pred > 0.4 ? "Clear favourite" : "Lean"}</span>
                 </td>
                 {tiered && (
                   <td className="text-right">

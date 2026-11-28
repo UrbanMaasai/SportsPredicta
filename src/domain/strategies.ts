@@ -35,6 +35,8 @@ export function pickFavorite(f: Fixture): Outcome {
 }
 
 export function pickBalanced(f: Fixture): Outcome {
+  // Without real prices there is no draw zone or value to read; every strategy takes the same pick.
+  if (f.oddsMissing) return pickFavorite(f);
   const p = impliedProbabilities(f.odds);
   const m = modelProbabilities(f);
   const fav = rankOutcomes(f.odds)[0];
@@ -47,6 +49,7 @@ export function pickBalanced(f: Fixture): Outcome {
 }
 
 export function pickBold(f: Fixture): Outcome {
+  if (f.oddsMissing) return pickFavorite(f);
   const fav = rankOutcomes(f.odds)[0];
   const candidates = (["1", "X", "2"] as Outcome[]).filter((o) => o !== fav && oddsFor(f.odds, o) >= 2.5);
   const best = candidates.reduce<{ o: Outcome; e: number } | null>((acc, o) => {

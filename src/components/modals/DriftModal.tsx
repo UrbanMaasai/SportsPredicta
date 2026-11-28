@@ -7,6 +7,18 @@ import { TrendLine } from "../charts/TrendLine";
 import { C } from "../charts/useD3";
 
 export function DriftChart({ fixture }: { fixture: Fixture }) {
+  if (fixture.oddsMissing) {
+    return (
+      <p className="text-sm text-ink-2">
+        No odds for this match yet, so there is no price movement to show. Once you add market odds (Import → Find market odds), each
+        later import records how they move.
+      </p>
+    );
+  }
+  return <PricedDriftChart fixture={fixture} />;
+}
+
+function PricedDriftChart({ fixture }: { fixture: Fixture }) {
   const observed = useMemo(() => loadOddsHistory()[fixtureKey(fixture)]?.snapshots ?? [], [fixture]);
   const series = useMemo(() => driftSeries(fixture, observed), [fixture, observed]);
   const s = summarizeDrift(series);

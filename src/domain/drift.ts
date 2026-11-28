@@ -84,7 +84,8 @@ const sameOdds = (a: Odds, b: Odds) => a.home === b.home && a.draw === b.draw &&
 export function recordSnapshots(history: OddsHistory, fixtures: Fixture[], at = new Date()): OddsHistory {
   const next: OddsHistory = { ...history };
   for (const f of fixtures) {
-    if (f.source === "seed") continue;
+    // Placeholder prices for a coupon without odds were never observed; recording them would later show a fake move.
+    if (f.source === "seed" || f.oddsMissing) continue;
     const key = fixtureKey(f);
     const entry = next[key] ?? { kickoff: f.kickoff, snapshots: [] };
     const last = entry.snapshots.at(-1);
