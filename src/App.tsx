@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, lazy, Suspense } from "react";
 import type { JackpotKind, Slip } from "./domain/types";
 import { DEFAULT_PRIZES, type PrizeTable } from "./domain/jackpot";
-import { countdown } from "./domain/fixtures";
+import { Countdown } from "./components/ui/Countdown";
 import { STRATEGIES, buildStrategy, slipProbability } from "./domain/strategies";
 import { combinations } from "./domain/jackpot";
 import type { StrategyId } from "./domain/types";
@@ -88,7 +88,8 @@ function loadPrizes(): Record<JackpotKind, PrizeTable> {
 export default function App() {
   const { kind, setKind, view, setView, state, rules, actions, canUndo, canRedo, restoredNotice } = useJackpot();
   const modals = useModals();
-  const now = useNow(1000);
+  // The page only needs coarse time (coupon closing, results due); countdowns tick on their own each second.
+  const now = useNow(10_000);
   const auth = useAuthAndSlips();
   const online = useOnline();
   useEffect(() => {
@@ -263,7 +264,7 @@ export default function App() {
               </span>
               {first && !first.kickoffEstimated && (
                 <span>
-                  First kickoff in <time className="num" dateTime={first.kickoff}>{countdown(first.kickoff, now)}</time>
+                  First kickoff in <Countdown iso={first.kickoff} className="num" />
                 </span>
               )}
               {fixtures.some((f) => f.oddsMissing) && (
@@ -379,7 +380,6 @@ export default function App() {
                 selections={selections}
                 excluded={excluded}
                 rules={rules}
-                now={now}
                 onToggle={actions.toggle}
                 onExclude={actions.toggleExclude}
                 onOpenMatch={(id) => modals.open("match", id)}

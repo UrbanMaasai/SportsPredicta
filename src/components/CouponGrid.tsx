@@ -1,7 +1,7 @@
 import { useMemo, useState, type KeyboardEvent } from "react";
 import type { Fixture, Outcome, Selections } from "../domain/types";
 import type { JackpotRules } from "../domain/jackpot";
-import { countdown } from "../domain/fixtures";
+import { Countdown } from "./ui/Countdown";
 import { currentStreak, filterSlumps, formIsReal, slumpSide } from "../domain/form";
 import { formatOdds, isDrawZone, oddsFor, predictability } from "../domain/odds";
 import { FormSparkline } from "./charts/FormSparkline";
@@ -30,7 +30,6 @@ export function CouponGrid({
   selections,
   excluded,
   rules,
-  now,
   onToggle,
   onExclude,
   onOpenMatch,
@@ -39,7 +38,6 @@ export function CouponGrid({
   selections: Selections;
   excluded: string[];
   rules: JackpotRules;
-  now: number;
   onToggle: (id: string, o: Outcome) => void;
   onExclude: (id: string) => void;
   onOpenMatch: (id: string) => void;
@@ -154,9 +152,7 @@ export function CouponGrid({
                     </>
                   ) : (
                     <>
-                      <time dateTime={f.kickoff} className="num block text-[13px]">
-                        {countdown(f.kickoff, now)}
-                      </time>
+                      <Countdown iso={f.kickoff} className="num block text-[13px]" />
                       <span className="meta num">
                         {new Date(f.kickoff).toLocaleString("en-KE", { weekday: "short", hour: "2-digit", minute: "2-digit" })}
                       </span>

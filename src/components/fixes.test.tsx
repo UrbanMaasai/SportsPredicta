@@ -44,7 +44,7 @@ describe("estimated kickoff times", () => {
   });
 
   it("shows Time TBC instead of a made-up countdown", () => {
-    render(<CouponGrid fixtures={fx} selections={{}} excluded={[]} rules={RULES.MID13} now={Date.now()} onToggle={vi.fn()} onExclude={vi.fn()} onOpenMatch={vi.fn()} />);
+    render(<CouponGrid fixtures={fx} selections={{}} excluded={[]} rules={RULES.MID13} onToggle={vi.fn()} onExclude={vi.fn()} onOpenMatch={vi.fn()} />);
     const rows = screen.getAllByRole("row").slice(1);
     expect(within(rows[0]).getByText("Time TBC")).toBeInTheDocument();
     expect(within(rows[1]).queryByText("Time TBC")).not.toBeInTheDocument();
@@ -68,14 +68,14 @@ describe("coupon closes while the app is open", () => {
   beforeEach(() => localStorage.clear());
   afterEach(() => vi.useRealTimers());
 
-  it("warns once the first match kicks off", async () => {
+  it("warns within 10 seconds of the first kickoff", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     render(<App />);
     expect(screen.queryByText(/This coupon has closed/)).not.toBeInTheDocument();
     const firstKickoff = JSON.parse(localStorage.getItem("sp.session.v1")!).byKind.MJP17.coupon.fixtures[0].kickoff;
     vi.setSystemTime(new Date(new Date(firstKickoff).getTime() + 60_000));
     await act(async () => {
-      vi.advanceTimersByTime(1100);
+      vi.advanceTimersByTime(10_100);
     });
     expect(screen.getByText(/This coupon has closed/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Import next round" })).toBeInTheDocument();
@@ -100,5 +100,30 @@ describe("palette contrast (WCAG AA)", () => {
       if (bg === "sunken" && !["ink", "ink-2", "ink-3"].includes(name)) continue;
       expect(ratio(token(name), token(bg)), `${name} on ${bg}`).toBeGreaterThanOrEqual(4.5);
     }
+  });
+});
+
+describe("countdowns", () => {
+  it("tick every second on their own, from one shared timer", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const kickoff = new Date(Date.now() + 3_600_000 + 500).toISOString();
+    const { Countdown } = await import("./ui/Countdown");
+    const spy = vi.spyOn(globalThis, "setInterval");
+    const { container } = render(
+      <>
+        <Countdown iso={kickoff} />
+        <Countdown iso={kickoff} />
+      </>,
+    );
+    const text = () => container.querySelector("time")!.textContent;
+    const before = text();
+    expect(before).toMatch(/^01:00:0\d$/);
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(text()).not.toBe(before);
+    expect(spy.mock.calls.filter(([, ms]) => ms === 1000)).toHaveLength(1);
+    spy.mockRestore();
+    vi.useRealTimers();
   });
 });

@@ -15,7 +15,7 @@ const selections = Object.fromEntries(fixtures.map((f) => [f.id, ["1" as const]]
 
 function setup(onToggle = vi.fn(), onExclude = vi.fn()) {
   const utils = render(
-    <CouponGrid fixtures={fixtures} selections={selections} excluded={[]} rules={RULES.MJP17} now={Date.now()} onToggle={onToggle} onExclude={onExclude} onOpenMatch={vi.fn()} />,
+    <CouponGrid fixtures={fixtures} selections={selections} excluded={[]} rules={RULES.MJP17} onToggle={onToggle} onExclude={onExclude} onOpenMatch={vi.fn()} />,
   );
   return { ...utils, onToggle, onExclude };
 }
@@ -48,7 +48,7 @@ describe("CouponGrid slump filter", () => {
   it("shows an empty state when no slumps exist", async () => {
     const calm = coupon(13);
     const { container } = render(
-      <CouponGrid fixtures={calm} selections={{}} excluded={[]} rules={RULES.MID13} now={Date.now()} onToggle={vi.fn()} onExclude={vi.fn()} onOpenMatch={vi.fn()} />,
+      <CouponGrid fixtures={calm} selections={{}} excluded={[]} rules={RULES.MID13} onToggle={vi.fn()} onExclude={vi.fn()} onOpenMatch={vi.fn()} />,
     );
     await userEvent.click(container.querySelector<HTMLButtonElement>(".sports-grid th:nth-child(5) button")!);
     expect(screen.getByText(/No matches with a team on a 3\+ loss slump/)).toBeInTheDocument();
@@ -73,14 +73,14 @@ describe("CouponGrid picks and exclusions", () => {
     expect(screen.getAllByRole("checkbox")).toHaveLength(17);
     const f13 = coupon(13);
     const { container } = render(
-      <CouponGrid fixtures={f13} selections={{}} excluded={[]} rules={RULES.MID13} now={Date.now()} onToggle={vi.fn()} onExclude={vi.fn()} onOpenMatch={vi.fn()} />,
+      <CouponGrid fixtures={f13} selections={{}} excluded={[]} rules={RULES.MID13} onToggle={vi.fn()} onExclude={vi.fn()} onOpenMatch={vi.fn()} />,
     );
     expect(container.querySelectorAll("input[type=checkbox]")).toHaveLength(0);
   });
 
   it("disables further exclusions once 4 legs are excluded", () => {
     render(
-      <CouponGrid fixtures={fixtures} selections={selections} excluded={fixtures.slice(0, 4).map((f) => f.id)} rules={RULES.MJP17} now={Date.now()} onToggle={vi.fn()} onExclude={vi.fn()} onOpenMatch={vi.fn()} />,
+      <CouponGrid fixtures={fixtures} selections={selections} excluded={fixtures.slice(0, 4).map((f) => f.id)} rules={RULES.MJP17} onToggle={vi.fn()} onExclude={vi.fn()} onOpenMatch={vi.fn()} />,
     );
     const boxes = screen.getAllByRole("checkbox");
     expect(boxes.filter((b) => (b as HTMLInputElement).disabled)).toHaveLength(13);

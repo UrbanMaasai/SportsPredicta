@@ -38,7 +38,7 @@ describe("invented form never drives real coupons", () => {
 
   it("grid says there is no form data instead of showing invented results", () => {
     render(
-      <CouponGrid fixtures={[invented, supplied]} selections={{}} excluded={[]} rules={RULES.MID13} now={Date.now()} onToggle={vi.fn()} onExclude={vi.fn()} onOpenMatch={vi.fn()} />,
+      <CouponGrid fixtures={[invented, supplied]} selections={{}} excluded={[]} rules={RULES.MID13} onToggle={vi.fn()} onExclude={vi.fn()} onOpenMatch={vi.fn()} />,
     );
     expect(screen.getAllByText("No form data")).toHaveLength(1);
     expect(screen.getByLabelText("Form W W L L L")).toBeInTheDocument();
