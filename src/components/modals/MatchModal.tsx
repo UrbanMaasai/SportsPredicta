@@ -50,7 +50,7 @@ export function MatchModal({ open, onClose, fixture }: { open: boolean; onClose:
           Slump warning: {side === "both" ? "both sides are" : `${side === "home" ? fixture.home : fixture.away} is`} on a run of 3+ consecutive defeats.
         </p>
       )}
-      <div className="grid gap-5 md:grid-cols-2">
+      <div className="grid gap-5 md:grid-cols-2 [&>section]:min-w-0">
         <section>
           <h3 className="mb-2 text-sm font-semibold">Probabilities</h3>
           {fixture.oddsMissing && (
