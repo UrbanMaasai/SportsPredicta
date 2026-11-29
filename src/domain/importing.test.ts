@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyLookedUpOdds, mergeRaw, NEUTRAL_ODDS, normalizeKickoff, parseCouponText, sanitizeRaw, toFixtures } from "./parser";
+import { applyLookedUpOdds, mergeRaw, NEUTRAL_ODDS, normalizeKickoff, parseCouponText, safeSources, sanitizeRaw, toFixtures } from "./parser";
 import { buildCoupon } from "../components/modals/ImportModal";
 import { formatTelegram, toCsv, toJson } from "./export";
 import { RULES } from "./jackpot";
@@ -96,5 +96,35 @@ describe("fixtures without odds", () => {
     expect(formatTelegram(c, sel, RULES.MID13)).toContain("(no odds)");
     expect(toCsv(c, sel).split("\n")[1]).toMatch(/,,,1$/);
     expect(toJson(c, sel, RULES.MID13).legs[0].odds).toBeNull();
+  });
+});
+
+describe("untrusted model output is cleaned before display", () => {
+  it("keeps only http(s) source links, de-duplicated and capped, with a readable title", () => {
+    const out = safeSources([
+      { title: "SportPesa", uri: "https://www.ke.sportpesa.com/jackpot" },
+      { title: "dupe", uri: "https://www.ke.sportpesa.com/jackpot" },
+      { title: "x", uri: "javascript:alert(1)" },
+      { title: "y", uri: "data:text/html,<b>" },
+      { title: "", uri: "http://example.com/a" },
+      { title: "bad", uri: "not a url" },
+      { uri: 42 },
+      null,
+    ]);
+    expect(out).toEqual([
+      { title: "SportPesa", uri: "https://www.ke.sportpesa.com/jackpot" },
+      { title: "example.com", uri: "http://example.com/a" },
+    ]);
+    expect(safeSources(Array.from({ length: 20 }, (_, i) => ({ uri: `https://s${i}.example` })))).toHaveLength(8);
+    expect(safeSources("nope")).toEqual([]);
+  });
+
+  it("drops implausibly long team names and trims long leagues", () => {
+    const raw = sanitizeRaw([
+      { home: "A".repeat(200), away: "Chelsea" },
+      { home: "Arsenal", away: "Chelsea", league: "L".repeat(300) },
+    ]);
+    expect(raw).toHaveLength(1);
+    expect(raw[0].league).toHaveLength(80);
   });
 });

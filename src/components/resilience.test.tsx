@@ -81,6 +81,25 @@ describe("Fetch results", () => {
     expect(JSON.parse(String((fetchMock.mock.calls[0] as unknown[])[1] && ((fetchMock.mock.calls[0] as unknown[])[1] as RequestInit).body)).fixtures).toHaveLength(13);
   });
 
+  it("shows only safe source links and survives malformed ones", async () => {
+    rememberCoupon(c);
+    const body = {
+      matches: [],
+      sources: [
+        { title: "", uri: "::not a url" },
+        { title: "Run me", uri: "javascript:alert(1)" },
+        { title: "", uri: "https://results.example.test/x" },
+      ],
+    };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(body), { status: 200, headers: { "Content-Type": "application/json" } })));
+    render(<ResultsModal open onClose={vi.fn()} kind="MID13" current={c} currentSelections={{}} slips={[]} />);
+    await userEvent.click(screen.getByRole("button", { name: "Fetch results" }));
+    expect(await screen.findByText(/No new full-time results/)).toBeInTheDocument();
+    const links = screen.getAllByRole("link");
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["https://results.example.test/x"]);
+    expect(links[0]).toHaveTextContent("results.example.test");
+  });
+
   it("reports server errors", async () => {
     rememberCoupon(c);
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "GEMINI_API_KEY is not configured on the server." }), { status: 503 })));

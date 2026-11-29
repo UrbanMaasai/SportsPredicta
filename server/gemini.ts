@@ -1,7 +1,7 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import type { JackpotKind } from "../src/domain/types";
 import { RULES } from "../src/domain/jackpot";
-import { sanitizeRaw, type RawFixture } from "../src/domain/parser";
+import { safeSources, sanitizeRaw, type RawFixture } from "../src/domain/parser";
 
 /** Default model; override with GEMINI_MODEL. */
 export const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
@@ -148,9 +148,7 @@ export async function scrapeLive(kind: JackpotKind, now = new Date()): Promise<L
   }
   const fixtures = sanitizeRaw(parsed, now).filter((f) => !f.kickoff || new Date(f.kickoff).getTime() > now.getTime());
   const chunks = res.candidates?.[0]?.groundingMetadata?.groundingChunks ?? [];
-  const sources = chunks
-    .map((c) => ({ title: c.web?.title ?? c.web?.uri ?? "", uri: c.web?.uri ?? "" }))
-    .filter((s) => s.uri);
+  const sources = safeSources(chunks.map((c) => ({ title: c.web?.title, uri: c.web?.uri })));
   return { fixtures, sources };
 }
 
@@ -231,7 +229,7 @@ export async function fetchResults(
   return {
     matches: Array.isArray(parsed.matches) ? parsed.matches : [],
     payouts: parsed.payouts && typeof parsed.payouts === "object" ? parsed.payouts : {},
-    sources: chunks.map((c) => ({ title: c.web?.title ?? c.web?.uri ?? "", uri: c.web?.uri ?? "" })).filter((x) => x.uri),
+    sources: safeSources(chunks.map((c) => ({ title: c.web?.title, uri: c.web?.uri }))),
   };
 }
 
@@ -263,6 +261,6 @@ export async function fetchOdds(
   const chunks = res.candidates?.[0]?.groundingMetadata?.groundingChunks ?? [];
   return {
     odds: (Array.isArray(parsed.odds) ? parsed.odds : []) as { index: number; home: number; draw: number; away: number; bookmaker?: string }[],
-    sources: chunks.map((c) => ({ title: c.web?.title ?? c.web?.uri ?? "", uri: c.web?.uri ?? "" })).filter((x) => x.uri),
+    sources: safeSources(chunks.map((c) => ({ title: c.web?.title, uri: c.web?.uri }))),
   };
 }

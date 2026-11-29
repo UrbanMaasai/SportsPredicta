@@ -4,6 +4,7 @@ import { RULES } from "../../domain/jackpot";
 import { applyFetchedResults, gradeSlip, isSettled, parseResults, type Results } from "../../domain/results";
 import { slipWinnings } from "../../domain/bankroll";
 import { api, kes } from "../../lib/api";
+import { safeSources } from "../../domain/parser";
 import { loadRounds, saveRoundResults, type StoredRound } from "../../lib/storage";
 import { Modal } from "../ui/Modal";
 
@@ -79,7 +80,7 @@ export function ResultsModal({
             ? "No new full-time results or payouts found yet."
             : `Filled ${n} result${n === 1 ? "" : "s"}${p ? ` and ${p} payout${p === 1 ? "" : "s"}` : ""}. Check them against the official SportPesa results before relying on them.`,
         tone: n + p === 0 ? "warn" : "ok",
-        sources: raw.sources,
+        sources: safeSources(raw.sources),
       });
     } catch (e) {
       setFetchNote({ text: (e as Error).message, tone: "bad" });
@@ -194,7 +195,7 @@ export function ResultsModal({
                         {fetchNote.sources.slice(0, 3).map((x, i) => (
                           <span key={x.uri} className={i ? "sep" : undefined}>
                             <a className="underline" href={x.uri} target="_blank" rel="noreferrer">
-                              {x.title || new URL(x.uri).hostname}
+                              {x.title}
                             </a>
                           </span>
                         ))}

@@ -166,7 +166,11 @@ export function sanitizeRaw(input: unknown, now = new Date()): RawFixture[] {
   const list = Array.isArray(input) ? input : Array.isArray((input as { fixtures?: unknown })?.fixtures) ? (input as { fixtures: unknown[] }).fixtures : [];
   const form = (v: unknown): FormResult[] | undefined =>
     Array.isArray(v) ? (v.filter((x) => x === "W" || x === "D" || x === "L") as FormResult[]).slice(-5) : undefined;
-  const team = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "");
+  // Names come from web pages via the model: collapse whitespace and drop anything implausibly long.
+  const team = (v: unknown) => {
+    const t = typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "";
+    return t.length <= 60 ? t : "";
+  };
   return list.flatMap((x) => {
     const o = (x ?? {}) as Record<string, unknown>;
     const home = team(o.home ?? o.homeTeam);
@@ -179,7 +183,7 @@ export function sanitizeRaw(input: unknown, now = new Date()): RawFixture[] {
     return [{
       home,
       away,
-      league: typeof o.league === "string" && o.league.trim() ? o.league.trim() : undefined,
+      league: typeof o.league === "string" && o.league.trim() ? o.league.replace(/\s+/g, " ").trim().slice(0, 80) : undefined,
       kickoff: normalizeKickoff(o.kickoff, now),
       // Odds are optional: keep the fixture, flag it, never invent prices.
       odds: validOdds(h, d, a) ? { home: h, draw: d, away: a } : undefined,
@@ -245,4 +249,36 @@ export function applyOddsToFixtures(fixtures: Fixture[], targets: string[], payl
     return { ...rest, odds };
   });
   return { fixtures: next, filled, moved };
+}
+
+export interface SourceLink {
+  title: string;
+  uri: string;
+}
+
+/**
+ * Clean grounding sources before they become links: only http(s) URLs, no duplicates, at most `max`, and a
+ * readable title (the host name when the source gives none). Anything malformed is dropped rather than
+ * rendered, so a bad URL can neither run script nor crash the page.
+ */
+export function safeSources(input: unknown, max = 8): SourceLink[] {
+  const out: SourceLink[] = [];
+  const seen = new Set<string>();
+  for (const item of Array.isArray(input) ? input : []) {
+    const o = (item ?? {}) as Record<string, unknown>;
+    const raw = typeof o.uri === "string" ? o.uri.trim() : "";
+    let url: URL;
+    try {
+      url = new URL(raw);
+    } catch {
+      continue;
+    }
+    if (url.protocol !== "https:" && url.protocol !== "http:") continue;
+    if (seen.has(url.href)) continue;
+    seen.add(url.href);
+    const title = typeof o.title === "string" && o.title.trim() ? o.title.trim().slice(0, 120) : url.hostname;
+    out.push({ title, uri: url.href });
+    if (out.length >= max) break;
+  }
+  return out;
 }
