@@ -63,6 +63,9 @@ export function leagueFlag(league: string): string {
 
 const PICK_LABEL: Record<Outcome, string> = { "1": "Home", X: "Draw", "2": "Away" };
 
+/** Escape Telegram Markdown control characters in names that come from imports or share links. */
+const md = (s: string) => s.replace(/([_*`[\]])/g, "\\$1");
+
 export function formatTelegram(
   coupon: Coupon,
   selections: Selections,
@@ -74,15 +77,15 @@ export function formatTelegram(
     const picks = selections[f.id] ?? [];
     const odds = f.oddsMissing ? "no odds" : picks.map((p) => oddsFor(f.odds, p).toFixed(2)).join("/");
     const double = picks.length > 1 ? " 🔀" : "";
-    return `${leagueFlag(f.league)} *${f.leg}.* ${f.home} vs ${f.away} — *${picks.join("/") || "?"}*${double} (${odds || "–"})`;
+    return `${leagueFlag(f.league)} *${f.leg}.* ${md(f.home)} vs ${md(f.away)} — *${picks.join("/") || "?"}*${double} (${odds || "–"})`;
   });
   const bestOdds = coupon.fixtures.reduce(
     (acc, f) => (f.oddsMissing ? acc : acc * Math.max(1, ...(selections[f.id] ?? []).map((p) => oddsFor(f.odds, p)))),
     1,
   );
   return [
-    `🏆 *${rules.name}* — ${slipName}`,
-    `📅 ${coupon.title}`,
+    `🏆 *${rules.name}* — ${md(slipName)}`,
+    `📅 ${md(coupon.title)}`,
     "",
     ...rows,
     "",
@@ -117,8 +120,10 @@ export function toJson(coupon: Coupon, selections: Selections, rules: JackpotRul
 }
 
 function csvCell(v: string | number): string {
-  const s = String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  // Team names can come from imported coupons or share links. Text starting with = + - @ (or a tab or carriage
+  // return) would run as a formula when the CSV is opened in a spreadsheet, so it is prefixed with an apostrophe.
+  const s = typeof v === "string" && /^[=+\-@\t\r]/.test(v) ? `'${v}` : String(v);
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 export function toCsv(coupon: Coupon, selections: Selections): string {

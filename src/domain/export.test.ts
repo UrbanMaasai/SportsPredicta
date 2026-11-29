@@ -85,3 +85,26 @@ describe("league flags", () => {
     expect(leagueFlag("—")).toBe("⚽");
   });
 });
+
+describe("CSV export is safe to open in a spreadsheet", () => {
+  it("neutralises cells that would run as formulas, and quotes as needed", () => {
+    const fx = coupon(2, (i) => ({ id: `c${i}`, home: i ? "+cmd|' /C calc'!A0" : '=HYPERLINK("http://x","Click")', away: i ? "@SUM(1,2)" : "Chelsea", league: "-1+1" }));
+    const csv = toCsv({ kind: "MID13", id: "x", title: "t", fixtures: fx, fetchedAt: "" }, { c0: ["1"], c1: ["X"] });
+    const rows = csv.split("\n").slice(1);
+    expect(rows[0].startsWith('1,"\'=HYPERLINK(""http://x"",""Click"")",Chelsea,\'-1+1,')).toBe(true);
+    expect(rows[1]).toContain(`,'+cmd|' /C calc'!A0,"'@SUM(1,2)",`);
+    // Numbers (odds) are never prefixed.
+    expect(rows[0]).toMatch(/,2\.1,3\.2,3\.6,1$/);
+  });
+});
+
+describe("Telegram export escapes Markdown in names", () => {
+  it("keeps team names with * _ ` [ from breaking the formatting", () => {
+    const fx = coupon(13, (i) => ({ id: `m${i}`, home: i ? `Home${i}` : "Real_Madrid *B*", away: "Inter [Women]" }));
+    const sel = Object.fromEntries(fx.map((f) => [f.id, ["1"] as Outcome[]]));
+    const text = formatTelegram({ kind: "MID13", id: "x", title: "Week_49", fixtures: fx, fetchedAt: "" }, sel, RULES.MID13, "My_slip");
+    expect(text).toContain("Real\\_Madrid \\*B\\* vs Inter \\[Women\\]");
+    expect(text).toContain("— My\\_slip");
+    expect(text).toContain("📅 Week\\_49");
+  });
+});
