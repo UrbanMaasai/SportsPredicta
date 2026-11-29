@@ -75,12 +75,23 @@ export function SimulatorModal({
           Correct <span className="num font-semibold">{survival.correct}</span>/<span className="num">{survival.total}</span>
         </p>
         <p>
-          {survival.tierAlive ? (
+          {/* Until full time every result can still change, so this is "if it ended now", not a verdict. */}
+          {minute >= 90 ? (
+            survival.tierAlive ? (
+              <span className="font-medium text-good">
+                {survival.tierAlive === rules.legs ? "Jackpot won" : `Bonus ${survival.tierAlive}/${rules.legs} won`}
+              </span>
+            ) : (
+              <span className="font-medium text-bad">No prize this time</span>
+            )
+          ) : minute === 0 ? (
+            <span className="text-ink-2">Not kicked off</span>
+          ) : survival.tierAlive ? (
             <span className="text-good">
-              {survival.tierAlive === rules.legs ? "Jackpot alive" : `Bonus ${survival.tierAlive}/${rules.legs} alive`}
+              On course for {survival.tierAlive === rules.legs ? "the jackpot" : `the ${survival.tierAlive}/${rules.legs} bonus`} if it ended now
             </span>
           ) : (
-            <span className="text-bad">All prize tiers busted</span>
+            <span className="text-warn">Not on course for a prize yet — {survival.total - survival.correct} legs off track</span>
           )}
         </p>
         <p className="meta">Tiers tracked: {tiers.sort((a, b) => b - a).join(" · ")}</p>
