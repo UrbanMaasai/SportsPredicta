@@ -82,3 +82,18 @@ describe("settled rounds in the backtester", () => {
     expect(bt.rounds[0]).toMatchObject({ correct: 13, tierHit: 13, payout: 5000 });
   });
 });
+
+describe("parseResults ignores kickoff times and dates in copied lines", () => {
+  const fx = coupon(3, (i) => ({ id: `t${i}`, home: ["Arsenal", "Schalke 04", "Inter"][i], away: ["Chelsea", "Bochum", "Roma"][i] }));
+  it.each([
+    ["17:00 Arsenal 0-2 Chelsea", { t0: "2" }],
+    ["2026-12-01 Arsenal 0-2 Chelsea", { t0: "2" }],
+    ["01/12 Arsenal 0-2 Chelsea", { t0: "2" }],
+    ["Sat 01.12.2026 20:45 Arsenal 3 - 1 Chelsea FT", { t0: "1" }],
+    ["Schalke 04 0-1 Bochum", { t1: "2" }],
+    ["Inter 1:1 Roma (HT 0-1)", { t2: "X" }],
+    ["Arsenal vs Chelsea 0-2", { t0: "2" }],
+  ])("%s", (line, expected) => {
+    expect(parseResults(line, fx).results).toEqual(expected);
+  });
+});
