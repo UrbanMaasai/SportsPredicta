@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Coupon, JackpotKind } from "../../domain/types";
 import { RULES } from "../../domain/jackpot";
-import { applyLookedUpOdds, mergeRaw, parseCouponText, toFixtures, type RawFixture } from "../../domain/parser";
+import { applyLookedUpOdds, mergeRaw, parseCouponText, safeSources, toFixtures, type RawFixture } from "../../domain/parser";
 import { upcomingOnly, upcomingSlots, weekKey } from "../../domain/fixtures";
 import { api, readFileAsDataUrl } from "../../lib/api";
 import { Modal } from "../ui/Modal";
@@ -137,7 +137,7 @@ export function ImportModal({ open, onClose, kind, onLoad }: { open: boolean; on
                   run("Searching", async () => {
                     const r = await api.live(kind);
                     add(r.fixtures, "live", "Live search");
-                    setSources(r.sources);
+                    setSources(safeSources(r.sources));
                   })
                 }
               >
@@ -152,7 +152,7 @@ export function ImportModal({ open, onClose, kind, onLoad }: { open: boolean; on
                     run("Searching", async () => {
                       const r = await api.live(kind, true);
                       add(r.fixtures, "live", "Fresh search");
-                      setSources(r.sources);
+                      setSources(safeSources(r.sources));
                     })
                   }
                 >
@@ -281,7 +281,7 @@ export function ImportModal({ open, onClose, kind, onLoad }: { open: boolean; on
                     const { raw: next, filled } = applyLookedUpOdds(raw, targets, r);
                     setRaw(next);
                     setNote(filled ? `Found market odds for ${filled} of ${targets.length} fixtures.` : "No market odds found yet — try again closer to kickoff.");
-                    if (r.sources.length) setSources(r.sources);
+                    if (r.sources?.length) setSources(safeSources(r.sources));
                   })
                 }
               >
