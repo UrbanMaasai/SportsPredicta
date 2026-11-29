@@ -85,7 +85,13 @@ export function parseResults(text: string, fixtures: Fixture[]): ParsedResults {
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line) continue;
-    const score = line.match(/(\d{1,2})\s*[-:–]\s*(\d{1,2})/);
+    // Copied results often carry a kickoff time or date ("17:00", "2026-12-01", "01/12"). Remove those first,
+    // or "17:00" reads as a 17–0 score. A time has two-digit minutes; a football score like 1:1 does not.
+    const scoreText = line
+      .replace(/\b\d{4}-\d{1,2}-\d{1,2}\b/g, " ")
+      .replace(/\b\d{1,2}[./]\d{1,2}(?:[./]\d{2,4})?\b/g, " ")
+      .replace(/\b(?:[01]?\d|2[0-3]):[0-5]\d\b/g, " ");
+    const score = scoreText.match(/(\d{1,2})\s*[-:–]\s*(\d{1,2})/);
     const l = norm(line);
     const words = line.split(/\s+/);
     const f =

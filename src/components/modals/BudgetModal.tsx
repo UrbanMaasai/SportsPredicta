@@ -13,18 +13,21 @@ export function BudgetModal({
   fixtures,
   rules,
   onApply,
+  excluded = [],
 }: {
   open: boolean;
   onClose: () => void;
   fixtures: Fixture[];
   rules: JackpotRules;
   onApply: (sel: Selections) => void;
+  /** Legs excluded for sub-jackpot play: kept single and left out of the probability. */
+  excluded?: string[];
 }) {
   const [budget, setBudget] = useState(rules.stake * 16);
   const [base, setBase] = useState<StrategyId>("balanced");
   const result = useMemo(
-    () => optimizeBudget(fixtures, buildStrategy(base, fixtures, 0), rules, budget),
-    [fixtures, rules, budget, base],
+    () => optimizeBudget(fixtures, buildStrategy(base, fixtures, 0), rules, budget, excluded),
+    [fixtures, rules, budget, base, excluded],
   );
   const byId = Object.fromEntries(fixtures.map((f) => [f.id, f]));
 
@@ -87,6 +90,13 @@ export function BudgetModal({
             Capped at <span className="num">{rules.maxDoubles}</span> doubles and <span className="num">{rules.maxLines}</span> lines
             <span className="sep" />
             Leverage comes from covering the least predictable legs first.
+            {excluded.length > 0 && (
+              <>
+                <span className="sep" />
+                Targeting <span className="num">{rules.legs - excluded.length}/{rules.legs}</span>: the{" "}
+                <span className="num">{excluded.length}</span> excluded leg{excluded.length === 1 ? " stays" : "s stay"} single
+              </>
+            )}
           </p>
           <ul className="mt-3 divide-y divide-line rounded-md border border-line text-sm">
             {[...result.triples.map((id) => ["Triple", id]), ...result.doubles.map((id) => ["Double", id])].map(([t, id]) => (
