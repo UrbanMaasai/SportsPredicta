@@ -176,3 +176,31 @@ describe("Gemini response handling", () => {
     expect((await r.json()).odds).toHaveLength(1);
   });
 });
+
+describe("TtlCache stays bounded", () => {
+  it("drops expired entries first, then the oldest, when full", () => {
+    let t = 0;
+    const c = new TtlCache<number>(1000, () => t, 3);
+    c.set("a", 1);
+    t = 10;
+    c.set("b", 2);
+    t = 20;
+    c.set("c", 3);
+    t = 30;
+    c.set("d", 4); // full, nothing expired: the oldest ("a") goes
+    expect(c.size).toBe(3);
+    expect(c.get("a")).toBeNull();
+    expect(c.get("d")?.value).toBe(4);
+    t = 1025; // "b" (10) and "c" (20) have expired; "d" (30) has not
+    c.set("e", 5);
+    expect(c.size).toBe(2);
+    expect([c.get("d")?.value, c.get("e")?.value]).toEqual([4, 5]);
+  });
+
+  it("never grows past its limit under many distinct keys", () => {
+    const c = new TtlCache<number>(60_000, () => 0, 50);
+    for (let i = 0; i < 10_000; i++) c.set(`k${i}`, i);
+    expect(c.size).toBe(50);
+    expect(c.get("k9999")?.value).toBe(9999);
+  });
+});
