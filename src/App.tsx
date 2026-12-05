@@ -88,7 +88,7 @@ function loadPrizes(): Record<JackpotKind, PrizeTable> {
 }
 
 export default function App() {
-  const { kind, setKind, view, setView, state, rules, actions, canUndo, canRedo, restoredNotice } = useJackpot();
+  const { kind, setKind, view, setView, state, rules, actions, canUndo, canRedo, restoredNotice, invalidNotice } = useJackpot();
   const modals = useModals();
   // The page only needs coarse time (coupon closing, results due); countdowns tick on their own each second.
   const now = useNow(10_000);
@@ -100,7 +100,11 @@ export default function App() {
   const updateReady = useUpdateReady();
   const [prizes, setPrizes] = useState(loadPrizes);
   const [notice, setNotice] = useState<string | null>(
-    restoredNotice.length ? "A saved coupon had already kicked off, so it was replaced with the upcoming round." : null,
+    invalidNotice.length
+      ? "Your saved coupon couldn't be read (it may be from an older version), so the upcoming round was loaded. Saved slips, results and history are unaffected."
+      : restoredNotice.length
+        ? "A saved coupon had already kicked off, so it was replaced with the upcoming round."
+        : null,
   );
 
   // Ctrl/⌘+Z undo, Ctrl/⌘+Shift+Z or Ctrl+Y redo — except while typing in a field or with a dialog open.

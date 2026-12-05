@@ -5,7 +5,7 @@ import { isCouponOpen, sampleCoupon } from "../domain/fixtures";
 import { buildStrategy } from "../domain/strategies";
 import { recordSnapshots } from "../domain/drift";
 import { emptyTimeline, record, redo, undo, type Timeline } from "../domain/history";
-import { loadOddsHistory, loadSession, rememberCoupon, saveOddsHistory, saveSession, type KindState, type Session } from "../lib/storage";
+import { isFixture, loadOddsHistory, loadSession, rememberCoupon, saveOddsHistory, saveSession, type KindState, type Session } from "../lib/storage";
 
 export type View = "coupon" | "compare" | "consensus" | "insights";
 
@@ -23,26 +23,62 @@ function freshKindState(kind: JackpotKind, now: Date, coupon?: Coupon): KindStat
   return { coupon: c, selections: buildStrategy("balanced", c.fixtures, 0), excluded: [], strategy: "balanced", doubles: 0 };
 }
 
-/** Restore the saved session, replacing any coupon that has already kicked off. */
-export function restoreSession(saved: Session | null, now = new Date()): Session & { restored: boolean; replaced: JackpotKind[] } {
+const VIEWS: readonly View[] = ["coupon", "compare", "consensus", "insights"];
+const isOutcome = (o: unknown) => o === "1" || o === "X" || o === "2";
+
+/**
+ * A saved jackpot state the screens can render: the right kind and number of well-formed fixtures, picks as
+ * lists of 1/X/2, exclusions as ids. Storage can hold an older format or be edited by hand, so this is checked
+ * on load instead of crashing the app.
+ */
+export function isUsableKindState(s: unknown, kind: JackpotKind): s is KindState {
+  if (typeof s !== "object" || s === null) return false;
+  const k = s as Partial<KindState>;
+  const c = k.coupon;
+  return (
+    !!c &&
+    c.kind === kind &&
+    typeof c.id === "string" &&
+    typeof c.title === "string" &&
+    Array.isArray(c.fixtures) &&
+    c.fixtures.length === RULES[kind].legs &&
+    c.fixtures.every(isFixture) &&
+    typeof k.selections === "object" &&
+    k.selections !== null &&
+    Object.values(k.selections).every((p) => Array.isArray(p) && p.every(isOutcome)) &&
+    Array.isArray(k.excluded) &&
+    k.excluded.every((x) => typeof x === "string") &&
+    (k.strategy === "custom" || k.strategy === "favorites" || k.strategy === "balanced" || k.strategy === "bold") &&
+    typeof k.doubles === "number" &&
+    Number.isFinite(k.doubles)
+  );
+}
+
+/**
+ * Restore the saved session. A coupon that has already kicked off is replaced with the upcoming round
+ * (`replaced`); one that is damaged or from an older format is replaced too (`invalid`).
+ */
+export function restoreSession(
+  saved: Session | null,
+  now = new Date(),
+): Session & { restored: boolean; replaced: JackpotKind[]; invalid: JackpotKind[] } {
   const replaced: JackpotKind[] = [];
+  const invalid: JackpotKind[] = [];
   const byKind: Partial<Record<JackpotKind, KindState>> = {};
   for (const kind of Object.keys(RULES) as JackpotKind[]) {
     const s = saved?.byKind?.[kind];
-    if (s?.coupon && isCouponOpen(s.coupon, now)) byKind[kind] = s;
+    if (s && !isUsableKindState(s, kind)) {
+      invalid.push(kind);
+      byKind[kind] = freshKindState(kind, now);
+    } else if (s && isCouponOpen(s.coupon, now)) byKind[kind] = s;
     else {
       if (s) replaced.push(kind);
       byKind[kind] = freshKindState(kind, now);
     }
   }
-  return {
-    kind: saved?.kind && saved.kind in RULES ? saved.kind : "MJP17",
-    view: saved?.view ?? "coupon",
-    byKind,
-    savedAt: now.toISOString(),
-    restored: Boolean(saved),
-    replaced,
-  };
+  const kind = typeof saved?.kind === "string" && Object.hasOwn(RULES, saved.kind) ? saved.kind : "MJP17";
+  const view = VIEWS.includes(saved?.view as View) ? (saved!.view as View) : "coupon";
+  return { kind, view, byKind, savedAt: now.toISOString(), restored: Boolean(saved), replaced, invalid };
 }
 
 export function useJackpot() {
@@ -144,5 +180,5 @@ export function useJackpot() {
   const canUndo = history[kind].past.length > 0;
   const canRedo = history[kind].future.length > 0;
 
-  return { kind, setKind, view, setView, state, rules, actions, canUndo, canRedo, restoredNotice: init.replaced };
+  return { kind, setKind, view, setView, state, rules, actions, canUndo, canRedo, restoredNotice: init.replaced, invalidNotice: init.invalid };
 }

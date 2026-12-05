@@ -221,7 +221,7 @@ const isSlip = (v: unknown): v is Slip =>
 const isRun = (v: unknown): v is StrategyRun => isObj(v) && typeof v.id === "string" && typeof v.at === "string" && typeof v.strategy === "string";
 const isPrice = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n > 1;
 /** A stored fixture must have the fields the screens format: text names and kickoff, numeric odds, list-shaped form. */
-const isFixture = (f: unknown) =>
+export const isFixture = (f: unknown) =>
   isObj(f) &&
   typeof f.id === "string" &&
   typeof f.home === "string" &&

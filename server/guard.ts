@@ -61,13 +61,21 @@ export function rateLimit({
   };
 }
 
-/** Small TTL cache for expensive, slowly-changing upstream results. */
+/**
+ * Small TTL cache for expensive, slowly-changing upstream results. Keys can be built from client input
+ * (the results cache keys on the fixtures sent), so the cache is bounded: when it is full, expired entries go
+ * first, then the oldest.
+ */
 export class TtlCache<V> {
   private store = new Map<string, { at: number; value: V }>();
   constructor(
     private ttlMs: number,
     private now: () => number = Date.now,
+    private maxEntries = 500,
   ) {}
+  get size(): number {
+    return this.store.size;
+  }
   get(key: string): { value: V; ageMs: number } | null {
     const e = this.store.get(key);
     if (!e) return null;
@@ -79,7 +87,14 @@ export class TtlCache<V> {
     return { value: e.value, ageMs: age };
   }
   set(key: string, value: V): void {
-    this.store.set(key, { at: this.now(), value });
+    const t = this.now();
+    this.store.delete(key); // re-insert so the newest entry is last in Map order
+    if (this.store.size >= this.maxEntries) {
+      for (const [k, e] of this.store) if (t - e.at >= this.ttlMs) this.store.delete(k);
+      // Still full: evict the oldest (Map iterates in insertion order).
+      while (this.store.size >= this.maxEntries) this.store.delete(this.store.keys().next().value!);
+    }
+    this.store.set(key, { at: t, value });
   }
 }
 
