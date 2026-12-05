@@ -1,7 +1,7 @@
 /* SportsPredicta service worker: offline app shell + cached static assets.
  * The app keeps its working data (coupon, picks, slips, results) in LocalStorage, so once the shell
  * is cached it works offline. API calls are never cached here — they always need the network. */
-const VERSION = "v1";
+const VERSION = "v2";
 const SHELL_CACHE = `sp-shell-${VERSION}`;
 const ASSET_CACHE = `sp-assets-${VERSION}`;
 const FONT_CACHE = `sp-fonts-${VERSION}`;
@@ -71,6 +71,17 @@ if (typeof self !== "undefined" && typeof self.addEventListener === "function" &
   });
 
   // The page asks a waiting worker to take over when the user accepts an update.
+  // Tapping a reminder focuses an open SportsPredicta window, or opens one.
+  self.addEventListener("notificationclick", (event) => {
+    event.notification.close();
+    event.waitUntil(
+      self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+        const open = list.find((c) => new URL(c.url).origin === self.location.origin);
+        return open ? open.focus() : self.clients.openWindow("/");
+      }),
+    );
+  });
+
   self.addEventListener("message", (event) => {
     if (event.data === "SKIP_WAITING") self.skipWaiting();
   });

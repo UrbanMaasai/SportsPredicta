@@ -84,6 +84,7 @@ export function StrategyBar({
         <button className="btn btn-ghost" onClick={() => onTool("drift")}>Odds drift</button>
         <button className="btn btn-ghost" onClick={() => onTool("results")}>Results</button>
         <button className="btn btn-ghost" onClick={() => onTool("bankroll")}>Bankroll</button>
+        <button className="btn btn-ghost" onClick={() => onTool("reminders")}>Reminders</button>
       </div>
     </div>
   );
