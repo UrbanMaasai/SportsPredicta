@@ -1,6 +1,6 @@
 import { useCallback, useReducer } from "react";
 
-export type ModalId = "import" | "export" | "budget" | "hedge" | "simulate" | "backtest" | "drift" | "slips" | "match" | "results" | "portfolio" | "bankroll";
+export type ModalId = "import" | "export" | "budget" | "hedge" | "simulate" | "backtest" | "drift" | "slips" | "match" | "results" | "portfolio" | "bankroll" | "reminders";
 
 export interface ModalState {
   open: ModalId | null;

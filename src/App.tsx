@@ -21,6 +21,9 @@ import { decodeShare, shareFromHash } from "./domain/share";
 import { isCouponOpen } from "./domain/fixtures";
 import { useOnline, useUpdateReady } from "./lib/pwa";
 import { useMediaQuery } from "./hooks/useMediaQuery";
+import { useAutomation } from "./hooks/useAutomation";
+import { loadAutomation, saveAutomation } from "./lib/automation";
+import { pruneAutomation } from "./domain/automation";
 import { validateSlip } from "./domain/jackpot";
 import { api, kes } from "./lib/api";
 import { applyOddsToFixtures } from "./domain/parser";
@@ -42,6 +45,7 @@ const dialogs = {
   ResultsModal: () => import("./components/modals/ResultsModal"),
   PortfolioModal: () => import("./components/modals/PortfolioModal"),
   BankrollModal: () => import("./components/modals/BankrollModal"),
+  RemindersModal: () => import("./components/modals/RemindersModal"),
 };
 const ImportModal = lazy(() => dialogs.ImportModal().then((m) => ({ default: m.ImportModal })));
 const ExportModal = lazy(() => dialogs.ExportModal().then((m) => ({ default: m.ExportModal })));
@@ -55,6 +59,7 @@ const SlipsModal = lazy(() => dialogs.SlipsModal().then((m) => ({ default: m.Sli
 const ResultsModal = lazy(() => dialogs.ResultsModal().then((m) => ({ default: m.ResultsModal })));
 const PortfolioModal = lazy(() => dialogs.PortfolioModal().then((m) => ({ default: m.PortfolioModal })));
 const BankrollModal = lazy(() => dialogs.BankrollModal().then((m) => ({ default: m.BankrollModal })));
+const RemindersModal = lazy(() => dialogs.RemindersModal().then((m) => ({ default: m.RemindersModal })));
 
 /**
  * Warm every dialog chunk once the page is idle (online only). Opening a dialog is then instant, and the
@@ -217,9 +222,9 @@ export default function App() {
    * Look up current market odds for the loaded coupon's matches that haven't kicked off: fills legs without
    * odds and records price moves for the odds-drift tracker. Picks are kept; regenerate to use new prices.
    */
-  const refreshOdds = async () => {
+  const refreshOdds = async (auto = false) => {
     const targets = fixtures.filter((f) => f.kickoffEstimated || new Date(f.kickoff).getTime() > Date.now());
-    if (targets.length === 0) return setNotice("Every match has kicked off, so the odds can no longer change.");
+    if (targets.length === 0) return auto ? undefined : setNotice("Every match has kicked off, so the odds can no longer change.");
     setOddsBusy(true);
     try {
       const res = await api.odds(targets.map((f) => ({ home: f.home, away: f.away, kickoff: f.kickoff })));
@@ -229,17 +234,34 @@ export default function App() {
       const parts: string[] = [];
       if (up.filled) parts.push(`Added market odds for ${up.filled} leg${up.filled === 1 ? "" : "s"}`);
       if (up.moved) parts.push(`${up.filled ? "prices" : "Prices"} moved on ${up.moved} leg${up.moved === 1 ? "" : "s"} (see Odds drift)`);
+      // An automatic refresh only speaks up when something changed.
+      if (auto && parts.length === 0) return;
       setNotice(
         parts.length === 0
           ? "No new prices found. Try again closer to kickoff."
-          : `${parts.join("; ")}.${up.filled ? " Generate again to use them in your picks." : ""}${left ? ` ${left} still without odds.` : ""}`,
+          : `${auto ? "Odds refreshed automatically: " : ""}${parts.join("; ")}.${up.filled ? " Generate again to use them in your picks." : ""}${left ? ` ${left} still without odds.` : ""}`,
       );
     } catch (e) {
-      setNotice((e as Error).message);
+      if (!auto) setNotice((e as Error).message);
     } finally {
       setOddsBusy(false);
     }
   };
+
+  const [automation, setAutomation] = useState(() => {
+    const ids = [...Object.keys(loadRounds()), coupon.id];
+    return pruneAutomation(loadAutomation(), ids);
+  });
+  useEffect(() => saveAutomation(automation), [automation]);
+  useAutomation({
+    settings: automation,
+    setSettings: setAutomation,
+    coupon,
+    now,
+    online,
+    refreshOdds: () => refreshOdds(true),
+    onNotice: setNotice,
+  });
 
   /** Record (or undo) that a saved slip was bought on SportPesa; its stake then counts in Bankroll. */
   const placeSlip = (s: Slip, placed: boolean) => {
@@ -295,7 +317,7 @@ export default function App() {
             <span className="flex gap-1">
               <button
                 className="btn h-7 text-xs"
-                onClick={refreshOdds}
+                onClick={() => refreshOdds()}
                 disabled={oddsBusy || !online}
                 title={online ? "Look up current 1X2 market odds for matches that haven't kicked off" : "Needs a connection"}
               >
@@ -456,6 +478,7 @@ export default function App() {
         {modals.isOpen("results") && (
           <ResultsModal open onClose={() => (setResultsFor(undefined), modals.close())} initialCouponId={resultsFor} kind={kind} current={coupon} currentSelections={selections} slips={auth.slips} />
         )}
+        {modals.isOpen("reminders") && <RemindersModal open onClose={modals.close} settings={automation} onChange={setAutomation} />}
         {modals.isOpen("bankroll") && <BankrollModal open onClose={modals.close} slips={auth.slips} onUnplace={(s) => placeSlip(s, false)} />}
         {modals.isOpen("slips") && (
           <SlipsModal

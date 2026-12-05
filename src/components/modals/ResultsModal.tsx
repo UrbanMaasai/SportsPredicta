@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
 import type { Coupon, JackpotKind, Outcome, Selections, Slip } from "../../domain/types";
 import { RULES } from "../../domain/jackpot";
-import { applyFetchedResults, gradeSlip, isSettled, parseResults, type Results } from "../../domain/results";
+import { gradeSlip, isSettled, parseResults, type Results } from "../../domain/results";
 import { slipWinnings } from "../../domain/bankroll";
-import { api, kes } from "../../lib/api";
-import { safeSources } from "../../domain/parser";
+import { kes } from "../../lib/api";
+import { fetchRoundResults } from "../../lib/automation";
 import { loadRounds, saveRoundResults, type StoredRound } from "../../lib/storage";
 import { Modal } from "../ui/Modal";
 
@@ -65,22 +65,17 @@ export function ResultsModal({
     setFetching(true);
     setFetchNote(null);
     try {
-      const fx = round.coupon.fixtures;
-      const raw = await api.results(kind, fx.map((f) => ({ home: f.home, away: f.away, kickoff: f.kickoff })));
-      const tiers = [rules.legs, ...rules.subTiers];
-      const got = applyFetchedResults(raw, fx, tiers, now);
-      const fresh = Object.fromEntries(Object.entries(got.results).filter(([id]) => !round.results[id]));
-      const freshPayouts = Object.fromEntries(Object.entries(got.payouts).filter(([t]) => !round.payouts[Number(t)]));
-      update({ ...round.results, ...fresh }, { ...round.payouts, ...freshPayouts });
-      const n = Object.keys(fresh).length;
-      const p = Object.keys(freshPayouts).length;
+      const got = await fetchRoundResults(round, now);
+      setRounds(got.rounds);
+      const n = got.filled;
+      const p = got.payoutsFilled;
       setFetchNote({
         text:
           n + p === 0
             ? "No new full-time results or payouts found yet."
             : `Filled ${n} result${n === 1 ? "" : "s"}${p ? ` and ${p} payout${p === 1 ? "" : "s"}` : ""}. Check them against the official SportPesa results before relying on them.`,
         tone: n + p === 0 ? "warn" : "ok",
-        sources: safeSources(raw.sources),
+        sources: got.sources,
       });
     } catch (e) {
       setFetchNote({ text: (e as Error).message, tone: "bad" });
