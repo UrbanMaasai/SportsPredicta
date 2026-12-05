@@ -66,7 +66,7 @@ export function ConsensusView({ fixtures, onUse }: { fixtures: Fixture[]; onUse:
                     {r.votes[m]}
                   </td>
                 ))}
-                <td className="num text-center font-semibold text-accent">{r.pick}</td>
+                <td className="num text-center font-semibold text-accent-ink">{r.pick}</td>
                 {r.fixture.oddsMissing ? (
                   <td colSpan={2} className="text-sm text-warn">
                     {t("No odds: models can't be compared")}

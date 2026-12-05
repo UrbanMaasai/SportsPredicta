@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { formatSms, formatTelegram, parseSms, toCsv, toJson } from "./export";
+import { formatSms, formatTelegram, formatWhatsApp, parseSms, toCsv, toJson, whatsAppUrl } from "./export";
 import { RULES } from "./jackpot";
 import type { Coupon, Outcome, Selections } from "./types";
 import { coupon } from "../test/factories";
+import { sampleCoupon } from "./fixtures";
 
 const pattern: Outcome[] = ["1", "X", "2"];
 
@@ -106,5 +107,23 @@ describe("Telegram export escapes Markdown in names", () => {
     expect(text).toContain("Real\\_Madrid \\*B\\* vs Inter \\[Women\\]");
     expect(text).toContain("— My\\_slip");
     expect(text).toContain("📅 Week\\_49");
+  });
+});
+
+describe("WhatsApp sharing", () => {
+  it("formats the slip without Telegram escapes and appends the link", () => {
+    const c = sampleCoupon("MID13");
+    const fixtures = c.fixtures.map((f, i) => (i === 0 ? { ...f, home: "Team_*A*" } : f));
+    const coupon = { ...c, fixtures };
+    const sel = Object.fromEntries(fixtures.map((f) => [f.id, ["1" as const]]));
+    const text = formatWhatsApp(coupon, sel, RULES.MID13, "My slip", "https://example.test/#s=abc");
+    expect(text).toContain("TeamA vs");
+    expect(text).not.toContain("\\");
+    expect(text.endsWith("🔗 Open in SportsPredicta: https://example.test/#s=abc")).toBe(true);
+    expect(formatTelegram(coupon, sel, RULES.MID13)).toContain("Team\\_\\*A\\*");
+  });
+
+  it("builds a wa.me link with the message encoded", () => {
+    expect(whatsAppUrl("a b&c\nd")).toBe("https://wa.me/?text=a%20b%26c%0Ad");
   });
 });

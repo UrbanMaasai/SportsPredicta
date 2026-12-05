@@ -77,16 +77,22 @@ Lines = ∏|Sᵢ| (the product of picks per leg). Cost = lines × stake. All rul
 - **Find odds / Refresh odds**: on a loaded real coupon, one button looks up current 1X2 market odds for the matches that haven't kicked off. It fills legs that had no odds and records any price moves for the drift tracker. Your picks stay as they are; press Generate again to use the new prices.
 - **Odds drift tracker**: timeline from publication to now. Each import of a real coupon (live, OCR or text), and each Refresh odds, records the prices it sees, adding a new point whenever a price has moved. Recorded history is kept in LocalStorage until a week after kickoff.
 - **Coupon health**: a 0–100 score covering rule compliance, completeness, double placement, slump exposure and upset concentration.
-- **Output**: SMS 79079 codes (multi-line slips expand to one SMS per line, since SMS takes one pick per leg), Telegram markdown (with a country flag per fixture), JSON (`sportspredicta.coupon/v1`), CSV, a printable ticket (Print, PNG or SVG), and a **share link**. The share link carries the whole coupon and picks inside its URL fragment, so opening it loads the slip in the recipient's browser and nothing is uploaded.
+- **Output**: SMS 79079 codes (multi-line slips expand to one SMS per line, since SMS takes one pick per leg), a **WhatsApp** message (opens WhatsApp ready to send to a chat or group, and ends with a link that loads the picks), Telegram markdown (with a country flag per fixture), JSON (`sportspredicta.coupon/v1`), CSV, a printable ticket (Print, PNG or SVG), and a **share link**. On phones, **Share…** opens the phone's own share sheet. The share link carries the whole coupon and picks inside its URL fragment, so opening it loads the slip in the recipient's browser and nothing is uploaded.
 - **Strategy history**: every Generate is logged with its strategy, doubles, lines, stake and win chance. It's in the Slips dialog under *Strategy history*, where you can re-apply any run made on the current coupon. History is kept on the device and synced to Firestore when you're signed in.
 - **Persistence**: the session auto-saves to LocalStorage and is restored on reload. A saved coupon that has already kicked off is replaced with the upcoming round. Signed-in users' slips sync to Firestore.
+
+## Appearance
+
+The button left of Import cycles between **automatic** (follows the phone or computer), **light** and **dark**. The choice is
+remembered and applied before the page draws, so there is no flash of the wrong colours. Colours are CSS variables in
+`src/index.css`; the dark set keeps text at 4.5:1 contrast or better, and the charts read the same variables.
 
 ## Language: English and Kiswahili
 
 Switch between **EN** and **SW** in the top bar. The choice is remembered on the device, and phones set to Kiswahili open in
 Kiswahili the first time. Every screen and dialog is translated, including error messages and the slip checks. Exports (SMS
 codes, Telegram text, CSV, JSON and the printed ticket) stay in English, because they are shared with others and the SMS format
-is fixed by SportPesa.
+is fixed by SportPesa. Background notifications (coupon closing, results found) follow the chosen language.
 
 Translations live in `src/i18n/sw.ts`, keyed by the English text. A test fails if any text shown through `t()` has no Kiswahili
 entry, or if a placeholder such as `{n}` is missing from a translation. The Kiswahili was written for this app and should be
@@ -155,4 +161,4 @@ src/lib/                Firebase (lazy), LocalStorage, API client
 
 ## Tests
 
-`npm test` runs 205 Vitest tests. CI (`.github/workflows/ci.yml`) runs typecheck, tests and build on every pull request and every push to `main`. The tests cover permutation math and rule validation, coupon health, slump detection and the Filter by Slump column, modal state and dialogs, strategies and consensus, the optimiser (checked against brute force), hedging coverage, SMS/Telegram/JSON/CSV formats, the text parser, date grounding, the simulator, backtesting, odds drift, results grading and parsing, share links, the slip portfolio (against brute force), undo/redo and keyboard picking, strategy history, league flags, server rate limiting, caching and timeouts, the results lookup, the error boundary and the dialog focus trap, service-worker routing and the update handshake, offline handling, palette contrast (WCAG AA), session restore, App integration and the API routes.
+`npm test` runs the Vitest suite. CI (`.github/workflows/ci.yml`) runs typecheck, tests and build on every pull request and every push to `main`. The tests cover permutation math and rule validation, coupon health, slump detection and the Filter by Slump column, modal state and dialogs, strategies and consensus, the optimiser (checked against brute force), hedging coverage, SMS/Telegram/JSON/CSV formats, the text parser, date grounding, the simulator, backtesting, odds drift, results grading and parsing, share links, the slip portfolio (against brute force), undo/redo and keyboard picking, strategy history, league flags, server rate limiting, caching and timeouts, the results lookup, the error boundary and the dialog focus trap, service-worker routing and the update handshake, offline handling, palette contrast in light and dark themes (WCAG AA), translations, session restore, App integration and the API routes.

@@ -25,6 +25,7 @@ import { useAutomation } from "./hooks/useAutomation";
 import { loadAutomation, saveAutomation } from "./lib/automation";
 import { pruneAutomation } from "./domain/automation";
 import { msg, translate, translateMessage, useT } from "./i18n";
+import { useTheme } from "./lib/theme";
 import { validateSlip } from "./domain/jackpot";
 import { api, kes } from "./lib/api";
 import { applyOddsToFixtures } from "./domain/parser";
@@ -97,6 +98,8 @@ export default function App() {
   const { kind, setKind, view, setView, state, rules, actions, canUndo, canRedo, restoredNotice, invalidNotice } = useJackpot();
   const modals = useModals();
   const t = useT();
+  // Re-render on theme changes so inline chart colours (legends) follow.
+  useTheme();
   // The page only needs coarse time (coupon closing, results due); countdowns tick on their own each second.
   const now = useNow(10_000);
   const auth = useAuthAndSlips();

@@ -116,7 +116,7 @@ export function SlipPanel({
       <section className="panel" aria-label={t("Prize tiers")}>
         <div className="panel-h">
           <span>{tiered ? t("Tiers") : t("Prize pool")}</span>
-          <button className="text-xs font-medium text-accent hover:underline" onClick={() => setEditPools((v) => !v)}>
+          <button className="text-xs font-medium text-accent-ink hover:underline" onClick={() => setEditPools((v) => !v)}>
             {editPools ? t("Done") : t("Edit pools")}
           </button>
         </div>

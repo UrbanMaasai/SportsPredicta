@@ -136,7 +136,7 @@ export function PortfolioModal({
                   <td key={o} className="text-center">
                     <span
                       className={`num inline-grid h-7 w-12 place-items-center rounded-md text-[12px] ${
-                        n === 0 ? "bg-bad-soft text-bad" : n === summary.slips ? "bg-accent text-white" : "bg-accent-soft text-accent"
+                        n === 0 ? "bg-bad-soft text-bad" : n === summary.slips ? "bg-accent text-white" : "bg-accent-soft text-accent-ink"
                       }`}
                       title={n === 0 ? t("No slip covers this outcome") : t("{n} of {total} slips", { n, total: summary.slips })}
                     >

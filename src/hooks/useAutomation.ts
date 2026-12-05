@@ -4,6 +4,7 @@ import { dueCloseReminders, oddsRefreshDue, roundsToCheck, type AutomationSettin
 import { RULES } from "../domain/jackpot";
 import { fetchRoundResults, notify } from "../lib/automation";
 import { loadRounds } from "../lib/storage";
+import { plural, translate, translateMessage } from "../i18n";
 
 /**
  * Runs the opt-in background helpers on the page clock: coupon-closing reminders, automatic results lookups for
@@ -36,7 +37,10 @@ export function useAutomation({
     const lastResults: Record<string, string> = {};
     const lastOdds: Record<string, string> = {};
     const stamp = new Date(now).toISOString();
-    const tell = async (title: string, body: string, tag: string) => {
+    // Notifications follow the app language at the moment they are sent.
+    const tell = async (titleEn: string, bodyEn: string, tag: string) => {
+      const title = translateMessage(titleEn);
+      const body = translateMessage(bodyEn);
       if (!(await notify(title, body, tag))) onNotice(`${title}. ${body}`);
     };
     (async () => {
@@ -55,8 +59,10 @@ export function useAutomation({
             if (got.filled > 0) {
               const name = RULES[round.coupon.kind].name;
               await tell(
-                got.settled ? `${name}: all results are in` : `${name}: ${got.filled} result${got.filled === 1 ? "" : "s"} found`,
-                `${round.coupon.title}. Open Results to see how your slips did, and check against the official results.`,
+                got.settled
+                  ? translate("{name}: all results are in", { name })
+                  : plural(got.filled, "{name}: {n} result found", "{name}: {n} results found", { name }),
+                `${round.coupon.title}. ${translate("Open Results to see how your slips did, and check against the official results.")}`,
                 `results:${round.coupon.id}`,
               );
             }

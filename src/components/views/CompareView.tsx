@@ -74,7 +74,7 @@ export function CompareView({
                     <td key={o} className="text-center">
                       <div
                         className={`num mx-auto grid h-8 w-16 place-items-center rounded-md text-[13px] ${
-                          c && b ? "bg-accent text-white" : c ? "bg-accent-soft text-accent" : b ? "bg-warn-soft text-warn" : "text-ink-3"
+                          c && b ? "bg-accent text-white" : c ? "bg-accent-soft text-accent-ink" : b ? "bg-warn-soft text-warn" : "text-ink-3"
                         }`}
                         title={c && b ? t("Both strategies") : c ? t("Conservative") : b ? t("Bold") : undefined}
                       >
@@ -96,7 +96,7 @@ export function CompareView({
         </table>
       </div>
       <p className="meta border-t border-line px-4 py-2">
-        <span className="text-accent">■</span> {t("Conservative")}
+        <span className="text-accent-ink">■</span> {t("Conservative")}
         <span className="sep" />
         <span className="text-warn">■</span> {t("Bold")}
         <span className="sep" />
