@@ -1,3 +1,4 @@
+import { translate } from "../../i18n";
 import * as d3 from "d3";
 import { C, useD3 } from "./useD3";
 
@@ -39,5 +40,5 @@ export function H2HChart({ margins, home, away, width = 320, height = 120 }: { m
     [margins.join(","), home, away, width, height],
   );
   // Scales down to fit narrow screens (viewBox keeps the drawing in proportion).
-  return <svg ref={ref} viewBox={`0 0 ${width} ${height}`} width={width} className="h-auto max-w-full" role="img" aria-label="Head-to-head goal margins" />;
+  return <svg ref={ref} viewBox={`0 0 ${width} ${height}`} width={width} className="h-auto max-w-full" role="img" aria-label={translate("Head-to-head goal margins")} />;
 }

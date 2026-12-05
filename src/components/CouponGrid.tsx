@@ -6,6 +6,7 @@ import { useMediaQuery } from "../hooks/useMediaQuery";
 import { currentStreak, filterSlumps, formIsReal, slumpSide } from "../domain/form";
 import { formatOdds, isDrawZone, oddsFor, predictability } from "../domain/odds";
 import { FormSparkline } from "./charts/FormSparkline";
+import { translate, useLang, useT } from "../i18n";
 
 const OUTS: Outcome[] = ["1", "X", "2"];
 
@@ -13,7 +14,7 @@ function FormCell({ form, slump }: { form: Fixture["homeForm"]; slump: boolean }
   const s = currentStreak(form);
   return (
     <div className="flex items-center gap-2">
-      <span className="num text-[11px] tracking-[0.15em] text-ink-2" aria-label={`Form ${form.join(" ")}`}>
+      <span className="num text-[11px] tracking-[0.15em] text-ink-2" aria-label={translate("Form {results}", { results: form.join(" ") })}>
         {form.map((r, i) => (
           <span key={i} className={r === "W" ? "text-good" : r === "L" ? "text-bad" : "text-ink-3"}>
             {r}
@@ -43,6 +44,8 @@ export function CouponGrid({
   onExclude: (id: string) => void;
   onOpenMatch: (id: string) => void;
 }) {
+  const t = useT();
+  const lang = useLang();
   const [slumpOnly, setSlumpOnly] = useState(false);
   const slumpCount = useMemo(() => filterSlumps(fixtures).length, [fixtures]);
   const rows = slumpOnly ? filterSlumps(fixtures) : fixtures;
@@ -72,7 +75,7 @@ export function CouponGrid({
 
   const signal = (f: Fixture) => {
     const pred = predictability(f.odds);
-    return f.oddsMissing ? "No odds" : isDrawZone(f.odds) ? "Draw zone" : pred < 0.18 ? "Open game" : pred > 0.4 ? "Clear favourite" : "Lean";
+    return t(f.oddsMissing ? "No odds" : isDrawZone(f.odds) ? "Draw zone" : pred < 0.18 ? "Open game" : pred > 0.4 ? "Clear favourite" : "Lean");
   };
   const pickButtons = (f: Fixture, picks: Outcome[], wide = false) => (
     <div className={wide ? "grid grid-cols-3 gap-2" : "flex gap-1.5"} role="group" aria-label={`Leg ${f.leg} picks`}>
@@ -82,11 +85,13 @@ export function CouponGrid({
           type="button"
           className={wide ? "pick h-10 w-full" : "pick"}
           aria-pressed={picks.includes(o)}
-          aria-label={f.oddsMissing ? `Leg ${f.leg} pick ${o} (no odds)` : `Leg ${f.leg} pick ${o} at ${formatOdds(oddsFor(f.odds, o))}`}
+          aria-label={
+            f.oddsMissing ? t("Leg {leg} pick {pick} (no odds)", { leg: f.leg, pick: o }) : t("Leg {leg} pick {pick} at {odds}", { leg: f.leg, pick: o, odds: formatOdds(oddsFor(f.odds, o)) })
+          }
           onClick={() => onToggle(f.id, o)}
         >
           <small>{o}</small>
-          {f.oddsMissing ? <span className="text-[11px] opacity-70">no odds</span> : formatOdds(oddsFor(f.odds, o))}
+          {f.oddsMissing ? <span className="text-[11px] opacity-70">{t("no odds")}</span> : formatOdds(oddsFor(f.odds, o))}
         </button>
       ))}
     </div>
@@ -99,9 +104,9 @@ export function CouponGrid({
       className={`h-6 rounded px-1.5 text-[11px] font-semibold normal-case tracking-normal transition-colors ${
         slumpOnly ? "bg-bad text-white" : "text-bad hover:bg-bad-soft"
       }`}
-      title="Show only matches where a team has lost 3+ in a row"
+      title={t("Show only matches where a team has lost 3+ in a row")}
     >
-      Filter by Slump <span className="num">({slumpCount})</span>
+      {t("Filter by Slump")} <span className="num">({slumpCount})</span>
     </button>
   );
 
@@ -110,11 +115,11 @@ export function CouponGrid({
       <div>
         <div className="flex items-center justify-between border-b border-line px-4 py-2">
           <span className="meta">
-            <span className="num">{rows.length}</span> matches · tap a name for details
+            {t("{n} matches · tap a name for details", { n: rows.length })}
           </span>
           {slumpToggle}
         </div>
-        {rows.length === 0 && <p className="py-10 text-center text-sm text-ink-3">No matches with a team on a 3+ loss slump.</p>}
+        {rows.length === 0 && <p className="py-10 text-center text-sm text-ink-3">{t("No matches with a team on a 3+ loss slump.")}</p>}
         <ol className="divide-y divide-line">
           {rows.map((f) => {
             const picks = selections[f.id] ?? [];
@@ -127,7 +132,7 @@ export function CouponGrid({
                 data-excluded={isExcl}
                 data-slump={side ?? undefined}
                 className={`px-4 py-3 ${isExcl ? "opacity-50" : ""}`}
-                aria-label={`Leg ${f.leg}: ${f.home} v ${f.away}`}
+                aria-label={t("Leg {leg}: {home} v {away}", { leg: f.leg, home: f.home, away: f.away })}
               >
                 <div className="flex items-start justify-between gap-3">
                   <button className="min-w-0 text-left" onClick={() => onOpenMatch(f.id)}>
@@ -138,12 +143,12 @@ export function CouponGrid({
                   </button>
                   <span className="shrink-0 text-right">
                     {f.kickoffEstimated ? (
-                      <span className="block text-xs text-ink-2">Time TBC</span>
+                      <span className="block text-xs text-ink-2">{t("Time TBC")}</span>
                     ) : (
                       <>
                         <Countdown iso={f.kickoff} className="num block text-xs" />
                         <span className="meta num">
-                          {new Date(f.kickoff).toLocaleString("en-KE", { weekday: "short", hour: "2-digit", minute: "2-digit" })}
+                          {new Date(f.kickoff).toLocaleString(lang === "sw" ? "sw-KE" : "en-KE", { weekday: "short", hour: "2-digit", minute: "2-digit" })}
                         </span>
                       </>
                     )}
@@ -160,7 +165,7 @@ export function CouponGrid({
                   {side && (
                     <span className="text-bad">
                       <span className="sep" />
-                      {side === "both" ? "Both sides" : side === "home" ? f.home : f.away} on losing slump
+                      {side === "both" ? t("Both sides on losing slump") : t("{team} on losing slump", { team: side === "home" ? f.home : f.away })}
                     </span>
                   )}
                 </p>
@@ -173,9 +178,9 @@ export function CouponGrid({
                       checked={isExcl}
                       disabled={!isExcl && excluded.length >= maxExcl}
                       onChange={() => onExclude(f.id)}
-                      aria-label={`Exclude leg ${f.leg} for sub-jackpot play`}
+                      aria-label={t("Exclude leg {leg} for sub-jackpot play", { leg: f.leg })}
                     />
-                    Exclude for sub-jackpot
+                    {t("Exclude for sub-jackpot")}
                   </label>
                 )}
               </li>
@@ -192,8 +197,8 @@ export function CouponGrid({
         <thead>
           <tr>
             <th className="w-10">#</th>
-            <th>Fixture</th>
-            <th>Kickoff</th>
+            <th>{t("Fixture")}</th>
+            <th>{t("Kickoff")}</th>
             <th>
               <span className="inline-flex w-[168px] justify-between px-[18px]">
                 <span>1</span>
@@ -203,19 +208,19 @@ export function CouponGrid({
             </th>
             <th>
               <div className="flex items-center gap-2">
-                <span>Form</span>
+                <span>{t("Form")}</span>
                 {slumpToggle}
               </div>
             </th>
-            <th>Signal</th>
-            {tiered && <th className="text-right">Exclude</th>}
+            <th>{t("Signal")}</th>
+            {tiered && <th className="text-right">{t("Exclude")}</th>}
           </tr>
         </thead>
         <tbody onKeyDown={onRowKey}>
           {rows.length === 0 && (
             <tr>
               <td colSpan={tiered ? 7 : 6} className="py-10 text-center text-ink-3">
-                No matches with a team on a 3+ loss slump.
+                {t("No matches with a team on a 3+ loss slump.")}
               </td>
             </tr>
           )}
@@ -231,7 +236,7 @@ export function CouponGrid({
                 data-slump={side ?? undefined}
                 data-fixture={f.id}
                 tabIndex={0}
-                aria-label={`Leg ${f.leg}: ${f.home} v ${f.away}`}
+                aria-label={t("Leg {leg}: {home} v {away}", { leg: f.leg, home: f.home, away: f.away })}
                 className="focus:outline-none focus-visible:[&>td]:bg-accent-soft"
               >
                 <td className="num text-ink-3">{f.leg}</td>
@@ -246,7 +251,7 @@ export function CouponGrid({
                     {side && (
                       <span className="text-bad">
                         <span className="sep" />
-                        {side === "both" ? "Both sides" : side === "home" ? f.home : f.away} on losing slump
+                        {side === "both" ? t("Both sides on losing slump") : t("{team} on losing slump", { team: side === "home" ? f.home : f.away })}
                       </span>
                     )}
                   </p>
@@ -254,16 +259,16 @@ export function CouponGrid({
                 <td className="whitespace-nowrap">
                   {f.kickoffEstimated ? (
                     <>
-                      <span className="block text-[13px] text-ink-2">Time TBC</span>
-                      <span className="meta" title="The imported coupon had no kickoff time for this match; a placeholder is used for ordering.">
-                        not in source
+                      <span className="block text-[13px] text-ink-2">{t("Time TBC")}</span>
+                      <span className="meta" title={t("The imported coupon had no kickoff time for this match; a placeholder is used for ordering.")}>
+                        {t("not in source")}
                       </span>
                     </>
                   ) : (
                     <>
                       <Countdown iso={f.kickoff} className="num block text-[13px]" />
                       <span className="meta num">
-                        {new Date(f.kickoff).toLocaleString("en-KE", { weekday: "short", hour: "2-digit", minute: "2-digit" })}
+                        {new Date(f.kickoff).toLocaleString(lang === "sw" ? "sw-KE" : "en-KE", { weekday: "short", hour: "2-digit", minute: "2-digit" })}
                       </span>
                     </>
                   )}
@@ -276,8 +281,8 @@ export function CouponGrid({
                       <FormCell form={f.awayForm} slump={side === "away" || side === "both"} />
                     </div>
                   ) : (
-                    <span className="meta" title="The source supplied no recent results for these teams">
-                      No form data
+                    <span className="meta" title={t("The source supplied no recent results for these teams")}>
+                      {t("No form data")}
                     </span>
                   )}
                 </td>
@@ -300,7 +305,7 @@ export function CouponGrid({
                       checked={isExcl}
                       disabled={!isExcl && excluded.length >= maxExcl}
                       onChange={() => onExclude(f.id)}
-                      aria-label={`Exclude leg ${f.leg} for sub-jackpot play`}
+                      aria-label={t("Exclude leg {leg} for sub-jackpot play", { leg: f.leg })}
                     />
                   </td>
                 )}

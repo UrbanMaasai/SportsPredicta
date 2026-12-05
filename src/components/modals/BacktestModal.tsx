@@ -12,10 +12,13 @@ import { deleteRound, loadRounds, saveSettledRound, type StoredRound } from "../
 import { isSettled, pastRoundFromText, toHistoricalRound } from "../../domain/results";
 import { TrendLine } from "../charts/TrendLine";
 import { C } from "../charts/useD3";
+import { plural, translate, translateMessage, useLang, useT } from "../../i18n";
 
 const COLORS = [C.accent, C.ink2, C.warn];
 
 export function BacktestModal({ open, onClose, kind }: { open: boolean; onClose: () => void; kind: JackpotKind }) {
+  const t = useT();
+  const lang = useLang();
   const rules = RULES[kind];
   const [imported, setImported] = useState<HistoricalRound[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -50,12 +53,12 @@ export function BacktestModal({ open, onClose, kind }: { open: boolean; onClose:
   const [pastError, setPastError] = useState<string | null>(null);
   const addPast = () => {
     try {
-      if (!pastDate) throw new Error("Choose the date the round was played.");
+      if (!pastDate) throw new Error(translate("Choose the date the round was played."));
       const date = new Date(`${pastDate}T12:00:00Z`);
-      if (date.getTime() > Date.now()) throw new Error("That date is in the future. Settle upcoming rounds under Results.");
+      if (date.getTime() > Date.now()) throw new Error(translate("That date is in the future. Settle upcoming rounds under Results."));
       const round = pastRoundFromText(kind, rules.legs, pastCoupon, pastResults, date);
       const missing = round.coupon.fixtures.length - Object.keys(round.results).length;
-      if (missing > 0) throw new Error(`${missing} fixture${missing === 1 ? " has" : "s have"} no result. Give a result for every leg.`);
+      if (missing > 0) throw new Error(plural(missing, "{n} fixture has no result. Give a result for every leg.", "{n} fixtures have no result. Give a result for every leg."));
       setStored(saveSettledRound(round.coupon, round.results));
       setImported(null);
       setSource("mine");
@@ -64,7 +67,7 @@ export function BacktestModal({ open, onClose, kind }: { open: boolean; onClose:
       setPastResults("");
       setPastError(null);
     } catch (e) {
-      setPastError((e as Error).message);
+      setPastError(translateMessage((e as Error).message));
     }
   };
 
@@ -77,36 +80,36 @@ export function BacktestModal({ open, onClose, kind }: { open: boolean; onClose:
       open={open}
       onClose={onClose}
       width="max-w-4xl"
-      title="Historical backtest"
+      title={t("Historical backtest")}
       subtitle={
         provenance === "verified"
-          ? `${archive.length} imported rounds with verified results and payouts.`
+          ? t("{n} imported rounds with verified results and payouts.", { n: archive.length })
           : provenance === "entered"
-            ? `${archive.length} round${archive.length === 1 ? "" : "s"} you settled or added. ROI uses the prizes you entered in Results.`
-            : "Using a simulated archive drawn from the market model. Settle real coupons in Results, add past rounds, or import verified results, for a real backtest."
+            ? plural(archive.length, "{n} round you settled or added. ROI uses the prizes you entered in Results.", "{n} rounds you settled or added. ROI uses the prizes you entered in Results.")
+            : t("Using a simulated archive drawn from the market model. Settle real coupons in Results, add past rounds, or import verified results, for a real backtest.")
       }
     >
       <div className="flex flex-wrap items-center gap-4">
         {!imported && (
           <Segmented
-            label="Archive"
+            label={t("Archive")}
             value={source}
             onChange={setSource}
             options={[
-              { value: "mine", label: `My rounds (${mine.length})` },
-              { value: "simulated", label: "Simulated" },
+              { value: "mine", label: t("My rounds ({n})", { n: mine.length }) },
+              { value: "simulated", label: t("Simulated") },
             ]}
           />
         )}
         <label className="flex items-center gap-2 text-sm text-ink-2">
-          Doubles
+          {t("Doubles")}
           <input type="number" className="input num w-16" min={0} max={rules.maxDoubles} value={doubles} onChange={(e) => setDoubles(Math.max(0, Math.min(rules.maxDoubles, Number(e.target.value) || 0)))} />
         </label>
         <button className="btn" aria-expanded={adding} onClick={() => setAdding((a) => !a)}>
-          Add a past round
+          {t("Add a past round")}
         </button>
         <label className="btn cursor-pointer">
-          Import verified results (JSON)
+          {t("Import verified results (JSON)")}
           <input
             type="file"
             accept="application/json"
@@ -118,27 +121,27 @@ export function BacktestModal({ open, onClose, kind }: { open: boolean; onClose:
                 setImported(parseArchive(JSON.parse(await file.text())));
                 setError(null);
               } catch (err) {
-                setError((err as Error).message);
+                setError(translateMessage((err as Error).message));
               }
             }}
           />
         </label>
         {imported && (
           <button className="btn btn-ghost" onClick={() => setImported(null)}>
-            Back to my rounds
+            {t("Back to my rounds")}
           </button>
         )}
       </div>
       {error && <p className="mt-2 text-sm text-bad">{error}</p>}
 
       {adding && (
-        <section className="mt-4 rounded-md border border-line p-3" aria-label="Add a past round">
+        <section className="mt-4 rounded-md border border-line p-3" aria-label={t("Add a past round")}>
           <p className="mb-2 text-sm text-ink-2">
-            Paste a past {rules.name} coupon and its results. It is saved on this device and counts under My rounds and in the accuracy report.
+            {t("Paste a past {name} coupon and its results. It is saved on this device and counts under My rounds and in the accuracy report.", { name: rules.name })}
           </p>
           <div className="grid gap-3 md:grid-cols-[1fr_1fr]">
             <label className="block">
-              <span className="meta mb-1 block">Fixtures, one per line (odds optional, as 1 X 2)</span>
+              <span className="meta mb-1 block">{t("Fixtures, one per line (odds optional, as 1 X 2)")}</span>
               <textarea
                 className="input h-40 w-full py-2 text-[13px]"
                 placeholder={"Arsenal vs Chelsea 1.85 3.60 4.20\nInter vs Roma 1.70 3.80 4.90\n…"}
@@ -148,14 +151,14 @@ export function BacktestModal({ open, onClose, kind }: { open: boolean; onClose:
             </label>
             <div className="space-y-3">
               <label className="block">
-                <span className="meta mb-1 block">Date played</span>
+                <span className="meta mb-1 block">{t("Date played")}</span>
                 <input type="date" className="input num" value={pastDate} onChange={(e) => setPastDate(e.target.value)} />
               </label>
               <label className="block">
-                <span className="meta mb-1 block">Results: a code in coupon order, or score lines</span>
+                <span className="meta mb-1 block">{t("Results: a code in coupon order, or score lines")}</span>
                 <textarea
                   className="input num h-24 w-full py-2 text-[13px]"
-                  placeholder={"1X21X21X21X21X21X\n— or —\nArsenal 2-1 Chelsea"}
+                  placeholder={`1X21X21X21X21X21X\n— ${t("or")} —\nArsenal 2-1 Chelsea`}
                   value={pastResults}
                   onChange={(e) => setPastResults(e.target.value)}
                 />
@@ -169,36 +172,36 @@ export function BacktestModal({ open, onClose, kind }: { open: boolean; onClose:
           )}
           <div className="mt-2 flex gap-2">
             <button className="btn btn-primary" onClick={addPast} disabled={!pastCoupon.trim() || !pastResults.trim()}>
-              Save round
+              {t("Save round")}
             </button>
             <button className="btn btn-ghost" onClick={() => setAdding(false)}>
-              Cancel
+              {t("Cancel")}
             </button>
           </div>
         </section>
       )}
 
       {archive.length === 0 ? (
-        <p className="mt-4 text-sm text-ink-3">No {rules.name} rounds in the archive.</p>
+        <p className="mt-4 text-sm text-ink-3">{t("No {name} rounds in the archive.", { name: rules.name })}</p>
       ) : (
         <>
           <div className="min-w-0 max-w-full overflow-x-auto"><table className="sports-grid mt-4">
             <thead>
               <tr>
-                <th>Strategy</th>
-                <th className="text-right">Hit rate</th>
-                <th className="text-right">Avg correct</th>
-                <th className="text-right">Best</th>
-                <th className="text-right">Tier hits</th>
-                <th className="text-right">Staked</th>
-                <th className="text-right">Returned</th>
+                <th>{t("Strategy")}</th>
+                <th className="text-right">{t("Hit rate")}</th>
+                <th className="text-right">{t("Avg correct")}</th>
+                <th className="text-right">{t("Best")}</th>
+                <th className="text-right">{t("Tier hits")}</th>
+                <th className="text-right">{t("Staked")}</th>
+                <th className="text-right">{t("Returned")}</th>
                 <th className="text-right">ROI</th>
               </tr>
             </thead>
             <tbody>
               {results.map((r) => (
                 <tr key={r.strategy}>
-                  <td className="font-medium">{STRATEGIES[r.strategy].label}</td>
+                  <td className="font-medium">{t(STRATEGIES[r.strategy].label)}</td>
                   <td className="num text-right">{pct(r.hitRate)}</td>
                   <td className="num text-right">{r.avgCorrect.toFixed(1)}</td>
                   <td className="num text-right">
@@ -214,11 +217,11 @@ export function BacktestModal({ open, onClose, kind }: { open: boolean; onClose:
           </table></div>
           {archive.length > 1 && (
             <div className="mt-4">
-              <p className="meta mb-1">Correct picks per round, oldest first</p>
+              <p className="meta mb-1">{t("Correct picks per round, oldest first")}</p>
               <TrendLine
-                label="Correct picks per round by strategy"
+                label={t("Correct picks per round by strategy")}
                 series={results.map((r, i) => ({
-                  name: STRATEGIES[r.strategy].label,
+                  name: t(STRATEGIES[r.strategy].label),
                   color: COLORS[i],
                   values: r.rounds.map((x, j) => ({ x: j + 1, y: x.correct })),
                 }))}
@@ -229,62 +232,61 @@ export function BacktestModal({ open, onClose, kind }: { open: boolean; onClose:
               <p className="meta mt-1">
                 {results.map((r, i) => (
                   <span key={r.strategy} className={i ? "sep" : undefined}>
-                    <span style={{ color: COLORS[i] }}>■</span> {STRATEGIES[r.strategy].label}
+                    <span style={{ color: COLORS[i] }}>■</span> {t(STRATEGIES[r.strategy].label)}
                   </span>
                 ))}
               </p>
             </div>
           )}
 
-          <section className="mt-5" aria-label="Prediction accuracy">
-            <h3 className="text-sm font-semibold">How accurate were the probabilities?</h3>
+          <section className="mt-5" aria-label={t("Prediction accuracy")}>
+            <h3 className="text-sm font-semibold">{t("How accurate were the probabilities?")}</h3>
             {accuracy.legs === 0 ? (
               <p className="mt-1 text-sm text-ink-3">
-                None of these rounds have odds, so there are no probabilities to score.
-                {accuracy.skippedNoOdds > 0 && " Add odds to the fixtures to measure accuracy."}
+                {t("None of these rounds have odds, so there are no probabilities to score.")}
+                {accuracy.skippedNoOdds > 0 && ` ${t("Add odds to the fixtures to measure accuracy.")}`}
               </p>
             ) : (
               <>
                 <p className="meta mt-1">
-                  <span className="num">{accuracy.legs}</span> settled legs across <span className="num">{accuracy.rounds}</span> round
-                  {accuracy.rounds === 1 ? "" : "s"}
+                  {plural(accuracy.rounds, "{legs} settled legs across {n} round", "{legs} settled legs across {n} rounds", { legs: accuracy.legs })}
                   {accuracy.skippedNoOdds > 0 && (
                     <>
                       <span className="sep" />
-                      <span className="num">{accuracy.skippedNoOdds}</span> legs without odds left out
+                      {t("{n} legs without odds left out", { n: accuracy.skippedNoOdds })}
                     </>
                   )}
                   {provenance === "simulated" && (
                     <>
                       <span className="sep" />
-                      Simulated results are drawn from the market prices, so the market scores well by construction
+                      {t("Simulated results are drawn from the market prices, so the market scores well by construction")}
                     </>
                   )}
                 </p>
                 <div className="min-w-0 max-w-full overflow-x-auto"><table className="sports-grid mt-2">
                   <thead>
                     <tr>
-                      <th>Probabilities from</th>
-                      <th className="text-right">Top pick won</th>
-                      <th className="text-right">Brier score</th>
-                      <th className="text-right">Log loss</th>
+                      <th>{t("Probabilities from")}</th>
+                      <th className="text-right">{t("Top pick won")}</th>
+                      <th className="text-right">{t("Brier score")}</th>
+                      <th className="text-right">{t("Log loss")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr>
-                      <td className="font-medium">Model (market + form)</td>
+                      <td className="font-medium">{t("Model (market + form)")}</td>
                       <td className="num text-right">{pct(accuracy.modelTopHitRate)}</td>
                       <td className="num text-right">{accuracy.brier.model.toFixed(3)}</td>
                       <td className="num text-right">{accuracy.logLoss.model.toFixed(3)}</td>
                     </tr>
                     <tr>
-                      <td>Market prices only</td>
+                      <td>{t("Market prices only")}</td>
                       <td className="num text-right">{pct(accuracy.favouriteHitRate)}</td>
                       <td className="num text-right">{accuracy.brier.market.toFixed(3)}</td>
                       <td className="num text-right">{accuracy.logLoss.market.toFixed(3)}</td>
                     </tr>
                     <tr>
-                      <td className="text-ink-2">Guessing (⅓ each)</td>
+                      <td className="text-ink-2">{t("Guessing (⅓ each)")}</td>
                       <td className="num text-right text-ink-3">33.3%</td>
                       <td className="num text-right text-ink-3">{accuracy.brier.uniform.toFixed(3)}</td>
                       <td className="num text-right text-ink-3">{accuracy.logLoss.uniform.toFixed(3)}</td>
@@ -292,25 +294,27 @@ export function BacktestModal({ open, onClose, kind }: { open: boolean; onClose:
                   </tbody>
                 </table></div>
                 <p className="meta mt-1">
-                  Lower Brier score and log loss are better.{" "}
-                  {!anyRealForm
-                    ? "These rounds have no real form data, so the model equals market prices here."
-                    : modelBeatsMarket
-                      ? "The form adjustment improved on the market here."
-                      : "The form adjustment did not beat the market here."}
-                  {accuracy.legs < 100 && " With fewer than 100 legs, differences are mostly noise."}
+                  {t("Lower Brier score and log loss are better.")}{" "}
+                  {t(
+                    !anyRealForm
+                      ? "These rounds have no real form data, so the model equals market prices here."
+                      : modelBeatsMarket
+                        ? "The form adjustment improved on the market here."
+                        : "The form adjustment did not beat the market here.",
+                  )}
+                  {accuracy.legs < 100 && ` ${t("With fewer than 100 legs, differences are mostly noise.")}`}
                 </p>
 
-                <p className="meta mb-1 mt-4">Calibration: when the model said…, it happened…</p>
+                <p className="meta mb-1 mt-4">{t("Calibration: when the model said…, it happened…")}</p>
                 <div className="min-w-0 max-w-full overflow-x-auto"><table className="sports-grid">
                   <thead>
                     <tr>
-                      <th>Model said</th>
-                      <th className="text-right">Predictions</th>
-                      <th className="text-right">Average</th>
-                      <th className="text-right">Happened</th>
+                      <th>{t("Model said")}</th>
+                      <th className="text-right">{t("Predictions")}</th>
+                      <th className="text-right">{t("Average")}</th>
+                      <th className="text-right">{t("Happened")}</th>
                       <th className="w-1/3">
-                        <span className="sr-only">Comparison</span>
+                        <span className="sr-only">{t("Comparison")}</span>
                       </th>
                     </tr>
                   </thead>
@@ -333,27 +337,27 @@ export function BacktestModal({ open, onClose, kind }: { open: boolean; onClose:
                     ))}
                   </tbody>
                 </table></div>
-                <p className="meta mt-1">The bar shows how often it happened; the tick marks what the model predicted. Well calibrated means they line up.</p>
+                <p className="meta mt-1">{t("The bar shows how often it happened; the tick marks what the model predicted. Well calibrated means they line up.")}</p>
               </>
             )}
           </section>
 
           {provenance === "entered" && (
             <details className="mt-5">
-              <summary className="cursor-pointer text-sm font-semibold">Manage my rounds</summary>
+              <summary className="cursor-pointer text-sm font-semibold">{t("Manage my rounds")}</summary>
               <ul className="mt-2 divide-y divide-line rounded-md border border-line">
                 {[...mine].reverse().map((r) => (
                   <li key={r.id} className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
                     <span>
                       {stored[r.id]?.coupon.title ?? r.id}
-                      <span className="meta ml-2 num">{new Date(r.date).toLocaleDateString("en-KE")}</span>
+                      <span className="meta ml-2 num">{new Date(r.date).toLocaleDateString(lang === "sw" ? "sw-KE" : "en-KE")}</span>
                     </span>
                     <button
                       className="btn btn-ghost h-7 text-bad"
                       onClick={() => setStored(deleteRound(r.id))}
-                      aria-label={`Delete ${stored[r.id]?.coupon.title ?? r.id}`}
+                      aria-label={t("Delete {name}", { name: stored[r.id]?.coupon.title ?? r.id })}
                     >
-                      Delete
+                      {t("Delete")}
                     </button>
                   </li>
                 ))}

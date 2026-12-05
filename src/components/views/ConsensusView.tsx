@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import type { Fixture, Selections } from "../../domain/types";
 import { consensus, CONSENSUS_MODELS } from "../../domain/strategies";
 
@@ -8,48 +9,49 @@ export function ConsensusView({ fixtures, onUse }: { fixtures: Fixture[]; onUse:
   // With no odds every model reads the same placeholder prices, so their "agreement" means nothing.
   rows.forEach((r) => !r.fixture.oddsMissing && tiers[r.tier]++);
   const unpriced = rows.filter((r) => r.fixture.oddsMissing).length;
+  const t = useT();
   return (
     <section className="panel">
       <div className="panel-h">
-        <span>Multi-model consensus</span>
+        <span>{t("Multi-model consensus")}</span>
         <button
           className="btn h-7"
           onClick={() => onUse(Object.fromEntries(rows.map((r) => [r.fixture.id, [r.pick]])))}
         >
-          Use consensus picks
+          {t("Use consensus picks")}
         </button>
       </div>
       <p className="meta px-4 pt-3">
-        <span className="num">{tiers.Unanimous}</span> unanimous
+        {t("{n} unanimous", { n: tiers.Unanimous })}
         <span className="sep" />
-        <span className="num">{tiers.Strong}</span> strong
+        {t("{n} strong", { n: tiers.Strong })}
         <span className="sep" />
-        <span className="num">{tiers.Split}</span> split
+        {t("{n} split", { n: tiers.Split })}
         {unpriced > 0 && (
           <>
             <span className="sep" />
             <span className="text-warn">
-              <span className="num">{unpriced}</span> without odds
+              {t("{n} without odds", { n: unpriced })}
             </span>
           </>
         )}
         <span className="sep" />
-        Models: {models.join(", ")}
+        {t("Models:")} {models.map((m) => t(m)).join(", ")}
       </p>
       <div className="overflow-x-auto p-2">
         <table className="sports-grid">
           <thead>
             <tr>
               <th>#</th>
-              <th>Fixture</th>
+              <th>{t("Fixture")}</th>
               {models.map((m) => (
                 <th key={m} className="text-center">
-                  {m}
+                  {t(m)}
                 </th>
               ))}
-              <th className="text-center">Pick</th>
-              <th>Agreement</th>
-              <th className="text-right">Confidence</th>
+              <th className="text-center">{t("Pick")}</th>
+              <th>{t("Agreement")}</th>
+              <th className="text-right">{t("Confidence")}</th>
             </tr>
           </thead>
           <tbody>
@@ -67,11 +69,11 @@ export function ConsensusView({ fixtures, onUse }: { fixtures: Fixture[]; onUse:
                 <td className="num text-center font-semibold text-accent">{r.pick}</td>
                 {r.fixture.oddsMissing ? (
                   <td colSpan={2} className="text-sm text-warn">
-                    No odds: models can't be compared
+                    {t("No odds: models can't be compared")}
                   </td>
                 ) : (
                   <>
-                <td className={r.tier === "Unanimous" ? "text-good" : r.tier === "Strong" ? "text-ink-2" : "text-warn"}>{r.tier}</td>
+                <td className={r.tier === "Unanimous" ? "text-good" : r.tier === "Strong" ? "text-ink-2" : "text-warn"}>{t(r.tier)}</td>
                 <td className="text-right">
                   <div className="inline-flex items-center gap-2">
                     <div className="h-1.5 w-16 overflow-hidden rounded-full bg-sunken">

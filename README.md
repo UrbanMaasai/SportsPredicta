@@ -81,6 +81,17 @@ Lines = ∏|Sᵢ| (the product of picks per leg). Cost = lines × stake. All rul
 - **Strategy history**: every Generate is logged with its strategy, doubles, lines, stake and win chance. It's in the Slips dialog under *Strategy history*, where you can re-apply any run made on the current coupon. History is kept on the device and synced to Firestore when you're signed in.
 - **Persistence**: the session auto-saves to LocalStorage and is restored on reload. A saved coupon that has already kicked off is replaced with the upcoming round. Signed-in users' slips sync to Firestore.
 
+## Language: English and Kiswahili
+
+Switch between **EN** and **SW** in the top bar. The choice is remembered on the device, and phones set to Kiswahili open in
+Kiswahili the first time. Every screen and dialog is translated, including error messages and the slip checks. Exports (SMS
+codes, Telegram text, CSV, JSON and the printed ticket) stay in English, because they are shared with others and the SMS format
+is fixed by SportPesa.
+
+Translations live in `src/i18n/sw.ts`, keyed by the English text. A test fails if any text shown through `t()` has no Kiswahili
+entry, or if a placeholder such as `{n}` is missing from a translation. The Kiswahili was written for this app and should be
+reviewed by a native speaker; corrections only need edits to `sw.ts`.
+
 ## Data sources and honesty notes
 
 - **Importing a real coupon.** Live search, screenshots and pasted text all add to one list in the Import dialog, so they can be combined.

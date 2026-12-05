@@ -5,12 +5,14 @@ import { buildLedger, byMonth, checkLimit, monthKey, summarize } from "../../dom
 import { kes } from "../../lib/api";
 import { loadBankroll, loadRounds, saveBankroll } from "../../lib/storage";
 import { Modal } from "../ui/Modal";
+import { getLang, useT } from "../../i18n";
 
+const locale = () => (getLang() === "sw" ? "sw-KE" : "en-KE");
 const monthLabel = (k: string) => {
   const [y, m] = k.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString("en-KE", { month: "long", year: "numeric" });
+  return new Date(Date.UTC(y, m - 1, 15)).toLocaleDateString(locale(), { month: "long", year: "numeric" });
 };
-const when = (iso: string) => new Date(iso).toLocaleDateString("en-KE", { day: "numeric", month: "short" });
+const when = (iso: string) => new Date(iso).toLocaleDateString(locale(), { day: "numeric", month: "short" });
 const signed = (n: number) => (n > 0 ? `+${kes(n)}` : n < 0 ? `−${kes(-n)}` : kes(0));
 
 /** Stakes and winnings for slips you marked as placed, with an optional monthly spending limit. */
@@ -27,6 +29,7 @@ export function BankrollModal({
   onUnplace: (s: Slip) => void;
   now?: number;
 }) {
+  const t = useT();
   const [settings, setSettings] = useState(loadBankroll);
   const [draft, setDraft] = useState(settings.monthlyLimit ? String(settings.monthlyLimit) : "");
   const ledger = useMemo(() => {
@@ -54,20 +57,20 @@ export function BankrollModal({
       open={open}
       onClose={onClose}
       width="max-w-3xl"
-      title="Bankroll"
-      subtitle="What you staked and won on slips you marked as placed. Winnings count once a round is settled in Results with its prizes entered."
+      title={t("Bankroll")}
+      subtitle={t("What you staked and won on slips you marked as placed. Winnings count once a round is settled in Results with its prizes entered.")}
     >
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-md border border-line px-3 py-2">
-          <p className="meta">Staked this month</p>
+          <p className="meta">{t("Staked this month")}</p>
           <p className="num text-lg font-semibold">{kes(thisMonth.staked)}</p>
         </div>
         <div className="rounded-md border border-line px-3 py-2">
-          <p className="meta">Won this month</p>
+          <p className="meta">{t("Won this month")}</p>
           <p className="num text-lg font-semibold">{kes(thisMonth.won)}</p>
         </div>
         <div className="rounded-md border border-line px-3 py-2">
-          <p className="meta">Net this month</p>
+          <p className="meta">{t("Net this month")}</p>
           <p className={`num text-lg font-semibold ${thisMonth.net > 0 ? "text-good" : thisMonth.net < 0 ? "text-bad" : ""}`}>{signed(thisMonth.net)}</p>
         </div>
       </div>
@@ -81,24 +84,24 @@ export function BankrollModal({
           }}
         >
           <label className="text-sm text-ink-2">
-            <span className="meta mb-1 block">Monthly spending limit (KES)</span>
+            <span className="meta mb-1 block">{t("Monthly spending limit (KES)")}</span>
             <input
               type="number"
               min={0}
               step={50}
               inputMode="numeric"
               className="input num w-40"
-              placeholder="No limit"
+              placeholder={t("No limit")}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
             />
           </label>
           <button className="btn" type="submit">
-            Set limit
+            {t("Set limit")}
           </button>
           {settings.monthlyLimit && (
             <button className="btn btn-ghost" type="button" onClick={() => (setDraft(""), setSettings({ monthlyLimit: null }), saveBankroll({ monthlyLimit: null }))}>
-              Remove limit
+              {t("Remove limit")}
             </button>
           )}
         </form>
@@ -107,7 +110,7 @@ export function BankrollModal({
             <div
               className="h-2 overflow-hidden rounded-full bg-line"
               role="meter"
-              aria-label="Share of monthly limit used"
+              aria-label={t("Share of monthly limit used")}
               aria-valuemin={0}
               aria-valuemax={limit.limit}
               aria-valuenow={limit.spent}
@@ -116,28 +119,33 @@ export function BankrollModal({
             </div>
             <p className={`mt-1 text-sm ${limit.spent >= limit.limit ? "text-bad" : usedShare >= 0.8 ? "text-warn" : "text-ink-2"}`} role="status">
               {limit.spent >= limit.limit
-                ? `You have reached your ${kes(limit.limit)} limit for ${monthLabel(monthKey(now))}${limit.spent > limit.limit ? ` (over by ${kes(limit.spent - limit.limit)})` : ""}.`
-                : `${kes(limit.remaining ?? 0)} left of ${kes(limit.limit)} this month.`}
+                ? limit.spent > limit.limit
+                  ? t("You have reached your {limit} limit for {month} (over by {over}).", {
+                      limit: kes(limit.limit),
+                      month: monthLabel(monthKey(now)),
+                      over: kes(limit.spent - limit.limit),
+                    })
+                  : t("You have reached your {limit} limit for {month}.", { limit: kes(limit.limit), month: monthLabel(monthKey(now)) })
+                : t("{left} left of {limit} this month.", { left: kes(limit.remaining ?? 0), limit: kes(limit.limit) })}
             </p>
           </div>
         )}
       </section>
 
       <section className="mt-5">
-        <h3 className="mb-2 text-sm font-semibold">Placed slips</h3>
+        <h3 className="mb-2 text-sm font-semibold">{t("Placed slips")}</h3>
         {ledger.length === 0 ? (
           <p className="text-sm text-ink-3">
-            Nothing placed yet. After buying a slip on SportPesa, open <span className="font-medium">Slips</span> and choose{" "}
-            <span className="font-medium">Mark placed</span> so its stake is counted here.
+            {t("Nothing placed yet. After buying a slip on SportPesa, open Slips and choose Mark placed so its stake is counted here.")}
           </p>
         ) : (
           <div className="min-w-0 max-w-full overflow-x-auto"><table className="sports-grid">
             <thead>
               <tr>
-                <th>Placed</th>
-                <th>Slip</th>
-                <th className="text-right">Stake</th>
-                <th className="text-right">Won</th>
+                <th>{t("Placed")}</th>
+                <th>{t("Slip")}</th>
+                <th className="text-right">{t("Stake")}</th>
+                <th className="text-right">{t("Won")}</th>
                 <th />
               </tr>
             </thead>
@@ -152,12 +160,13 @@ export function BankrollModal({
                       <span className="meta block">
                         {RULES[e.kind].shortName}
                         <span className="sep" />
-                        {e.status === "settled" ? (e.payoutMissing ? "Settled · enter the prize in Results" : "Settled") : "Waiting for results"}
+                        {t(e.status === "settled" ? (e.payoutMissing ? "Settled · enter the prize in Results" : "Settled") : "Waiting for results")}
                         {e.share < 1 && (
                           <>
                             <span className="sep" />
-                            Your share of a {kes(e.ticketStake)} ticket
-                            {e.status === "settled" && e.ticketWon > 0 ? ` that won ${kes(e.ticketWon)}` : ""}
+                            {e.status === "settled" && e.ticketWon > 0
+                              ? t("Your share of a {stake} ticket that won {won}", { stake: kes(e.ticketStake), won: kes(e.ticketWon) })
+                              : t("Your share of a {stake} ticket", { stake: kes(e.ticketStake) })}
                           </>
                         )}
                       </span>
@@ -166,8 +175,8 @@ export function BankrollModal({
                     <td className={`num text-right ${e.won > 0 ? "text-good" : "text-ink-3"}`}>{e.status === "settled" ? kes(e.won) : "—"}</td>
                     <td className="text-right">
                       {slip && (
-                        <button className="btn btn-ghost h-7 text-xs" onClick={() => onUnplace(slip)} aria-label={`Unmark ${e.name} as placed`}>
-                          Unmark
+                        <button className="btn btn-ghost h-7 text-xs" onClick={() => onUnplace(slip)} aria-label={t("Unmark {name} as placed", { name: e.name })}>
+                          {t("Unmark")}
                         </button>
                       )}
                     </td>
@@ -181,15 +190,15 @@ export function BankrollModal({
 
       {months.length > 0 && (
         <section className="mt-5">
-          <h3 className="mb-2 text-sm font-semibold">By month</h3>
+          <h3 className="mb-2 text-sm font-semibold">{t("By month")}</h3>
           <div className="min-w-0 max-w-full overflow-x-auto"><table className="sports-grid">
             <thead>
               <tr>
-                <th>Month</th>
-                <th className="text-right">Slips</th>
-                <th className="text-right">Staked</th>
-                <th className="text-right">Won</th>
-                <th className="text-right">Net</th>
+                <th>{t("Month")}</th>
+                <th className="text-right">{t("Slips")}</th>
+                <th className="text-right">{t("Staked")}</th>
+                <th className="text-right">{t("Won")}</th>
+                <th className="text-right">{t("Net")}</th>
               </tr>
             </thead>
             <tbody>
@@ -203,7 +212,7 @@ export function BankrollModal({
                 </tr>
               ))}
               <tr>
-                <td className="font-medium">All time</td>
+                <td className="font-medium">{t("All time")}</td>
                 <td className="num text-right">{total.placed}</td>
                 <td className="num text-right">{kes(total.staked)}</td>
                 <td className="num text-right">{kes(total.won)}</td>
@@ -213,13 +222,13 @@ export function BankrollModal({
           </table></div>
           {total.pending > 0 && (
             <p className="meta mt-2">
-              <span className="num">{total.pending}</span> slip{total.pending === 1 ? " is" : "s are"} waiting for results; their winnings aren't counted yet.
+              {t(total.pending === 1 ? "{n} slip is waiting for results; its winnings aren't counted yet." : "{n} slips are waiting for results; their winnings aren't counted yet.", { n: total.pending })}
             </p>
           )}
         </section>
       )}
       <p className="meta mt-5">
-        Set a limit you can afford to lose. If betting stops being fun, take a break — help is available from Kenya's BCLB responsible gambling resources.
+        {t("Set a limit you can afford to lose. If betting stops being fun, take a break — help is available from Kenya's BCLB responsible gambling resources.")}
       </p>
     </Modal>
   );

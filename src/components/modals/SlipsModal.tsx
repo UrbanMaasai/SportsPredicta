@@ -8,9 +8,10 @@ import { STRATEGIES } from "../../domain/strategies";
 import { kes } from "../../lib/api";
 import { Modal } from "../ui/Modal";
 import { Segmented } from "../ui/Segmented";
+import { getLang, plural, translate, translateMessage, useT } from "../../i18n";
 
-const when = (iso: string) => new Date(iso).toLocaleString("en-KE", { dateStyle: "short", timeStyle: "short" });
-const oneIn = (p: number) => (p > 0 ? `1 in ${Math.round(1 / p).toLocaleString()}` : "—");
+const when = (iso: string) => new Date(iso).toLocaleString(getLang() === "sw" ? "sw-KE" : "en-KE", { dateStyle: "short", timeStyle: "short" });
+const oneIn = (p: number) => (p > 0 ? translate("1 in {n}", { n: Math.round(1 / p).toLocaleString() }) : "—");
 
 export function SlipsModal({
   open,
@@ -43,6 +44,7 @@ export function SlipsModal({
   /** Called after a backup was merged into this device, with a summary for the user. */
   onRestored?: (summary: string) => void;
 }) {
+  const tr = useT();
   const [tab, setTab] = useState<"slips" | "history" | "backup">("slips");
   const [backupNote, setBackupNote] = useState<{ text: string; ok: boolean } | null>(null);
   /** Slip waiting for a second click because placing it goes over the monthly limit. */
@@ -56,23 +58,23 @@ export function SlipsModal({
   const [splitError, setSplitError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   return (
-    <Modal open={open} onClose={onClose} title={tab === "slips" ? "Saved slips" : tab === "history" ? "Strategy history" : "Backup and restore"} subtitle={syncLabel}>
+    <Modal open={open} onClose={onClose} title={tr(tab === "slips" ? "Saved slips" : tab === "history" ? "Strategy history" : "Backup and restore")} subtitle={syncLabel}>
       <div className="mb-3">
         <Segmented
-          label="Slips or history"
+          label={tr("Slips or history")}
           value={tab}
           onChange={setTab}
           options={[
-            { value: "slips", label: `Slips (${slips.length})` },
-            { value: "history", label: `History (${runs.length})` },
-            { value: "backup", label: "Backup" },
+            { value: "slips", label: tr("Slips ({n})", { n: slips.length }) },
+            { value: "history", label: tr("History ({n})", { n: runs.length }) },
+            { value: "backup", label: tr("Backup") },
           ]}
         />
       </div>
 
       {tab === "slips" &&
         (slips.length === 0 ? (
-          <p className="text-sm text-ink-3">No saved slips yet. Use Save in the slip panel.</p>
+          <p className="text-sm text-ink-3">{tr("No saved slips yet. Use Save in the slip panel.")}</p>
         ) : (
           <ul className="divide-y divide-line rounded-md border border-line">
             {slips.map((s) => {
@@ -85,28 +87,28 @@ export function SlipsModal({
                     <p className="meta">
                       {RULES[s.kind].shortName}
                       <span className="sep" />
-                      {s.strategy === "custom" ? "Custom" : (STRATEGIES[s.strategy]?.label ?? s.strategy)}
+                      {s.strategy === "custom" ? tr("Custom") : STRATEGIES[s.strategy] ? tr(STRATEGIES[s.strategy].label) : s.strategy}
                       <span className="sep" />
-                      <span className="num">{lines}</span> line{lines === 1 ? "" : "s"}
+                      {plural(lines, "{n} line", "{n} lines")}
                       <span className="sep" />
                       <span className="num">{when(s.updatedAt)}</span>
                       {!sameCoupon && (
                         <>
                           <span className="sep" />
-                          Different coupon
+                          {tr("Different coupon")}
                         </>
                       )}
                       {s.placedAt && (
                         <>
                           <span className="sep" />
-                          <span className="text-good">Placed · {kes(s.stake ?? slipStake(s))}</span>
+                          <span className="text-good">{tr("Placed · {amount}", { amount: kes(s.stake ?? slipStake(s)) })}</span>
                         </>
                       )}
                       {shareOf(s) < 1 && s.shares && (
                         <>
                           <span className="sep" />
                           <span>
-                            Your share <span className="num">{s.shares.mine}/{s.shares.total}</span> · {kes(myStake(s))}
+                            {tr("Your share {mine}/{total} · {amount}", { mine: s.shares.mine, total: s.shares.total, amount: kes(myStake(s)) })}
                           </span>
                         </>
                       )}
@@ -114,13 +116,13 @@ export function SlipsModal({
                     {splitId === s.id && onShare && (
                       <form
                         className="mt-2 flex flex-wrap items-end gap-2"
-                        aria-label={`Split ${s.name}`}
+                        aria-label={tr("Split {name}", { name: s.name })}
                         onSubmit={(e) => {
                           e.preventDefault();
                           const total = Number(draft.total);
                           const mine = Number(draft.mine);
                           if (!Number.isInteger(total) || !Number.isInteger(mine) || total < 1 || total > 100 || mine < 1 || mine > total) {
-                            return setSplitError("Use whole numbers: total shares from 1 to 100, and yours from 1 to the total.");
+                            return setSplitError(tr("Use whole numbers: total shares from 1 to 100, and yours from 1 to the total."));
                           }
                           onShare(s, total <= 1 ? null : { total, mine });
                           setSplitId(null);
@@ -128,19 +130,19 @@ export function SlipsModal({
                         }}
                       >
                         <label className="text-xs text-ink-2">
-                          <span className="block">Shares in total</span>
+                          <span className="block">{tr("Shares in total")}</span>
                           <input type="number" min={1} max={100} inputMode="numeric" className="input num h-8 w-20" value={draft.total} onChange={(e) => setDraft((d) => ({ ...d, total: e.target.value }))} />
                         </label>
                         <label className="text-xs text-ink-2">
-                          <span className="block">Yours</span>
+                          <span className="block">{tr("Yours")}</span>
                           <input type="number" min={1} max={100} inputMode="numeric" className="input num h-8 w-20" value={draft.mine} onChange={(e) => setDraft((d) => ({ ...d, mine: e.target.value }))} />
                         </label>
                         <button className="btn btn-primary h-8" type="submit">
-                          Save split
+                          {tr("Save split")}
                         </button>
                         {s.shares && (
                           <button className="btn btn-ghost h-8" type="button" onClick={() => (onShare(s, null), setSplitId(null))}>
-                            Not shared
+                            {tr("Not shared")}
                           </button>
                         )}
                         <p className="meta w-full">
@@ -148,7 +150,7 @@ export function SlipsModal({
                             const t = Number(draft.total);
                             const m = Number(draft.mine);
                             return t >= 1 && m >= 1 && m <= t
-                              ? `Each share costs ${kes(slipStake(s) / t)}. Bankroll counts your ${m} share${m === 1 ? "" : "s"}: ${kes((slipStake(s) * m) / t)}.`
+                              ? `${tr("Each share costs {amount}.", { amount: kes(slipStake(s) / t) })} ${plural(m, "Bankroll counts your {n} share: {amount}.", "Bankroll counts your {n} shares: {amount}.", { amount: kes((slipStake(s) * m) / t) })}`
                               : "";
                           })()}
                         </p>
@@ -163,7 +165,11 @@ export function SlipsModal({
                       <p className="mt-1 text-sm text-bad" role="alert">
                         {(() => {
                           const c = checkLimit(ledger, limit, myStake(s));
-                          return `This ${kes(myStake(s))} stake takes you past your ${kes(c.limit ?? 0)} monthly limit (${kes(c.remaining ?? 0)} left). Click again to record it anyway.`;
+                          return tr("This {stake} stake takes you past your {limit} monthly limit ({left} left). Click again to record it anyway.", {
+                            stake: kes(myStake(s)),
+                            limit: kes(c.limit ?? 0),
+                            left: kes(c.remaining ?? 0),
+                          });
                         })()}
                       </p>
                     )}
@@ -179,9 +185,9 @@ export function SlipsModal({
                           setConfirmId(null);
                           onPlace(s, true);
                         }}
-                        title="Record that you bought this slip on SportPesa, so Bankroll counts its stake and winnings"
+                        title={tr("Record that you bought this slip on SportPesa, so Bankroll counts its stake and winnings")}
                       >
-                        {s.placedAt ? "Unmark placed" : confirmId === s.id ? "Place anyway" : "Mark placed"}
+                        {tr(s.placedAt ? "Unmark placed" : confirmId === s.id ? "Place anyway" : "Mark placed")}
                       </button>
                     )}
                     {onShare && (
@@ -193,9 +199,9 @@ export function SlipsModal({
                           setDraft({ total: String(s.shares?.total ?? 2), mine: String(s.shares?.mine ?? 1) });
                           setSplitId(splitId === s.id ? null : s.id);
                         }}
-                        title="Group play: record how many shares this ticket was split into"
+                        title={tr("Group play: record how many shares this ticket was split into")}
                       >
-                        Split
+                        {tr("Split")}
                       </button>
                     )}
                     {s.shares && shareOf(s) < 1 && (
@@ -207,16 +213,16 @@ export function SlipsModal({
                             setTimeout(() => setCopiedId(null), 1500);
                           }
                         }}
-                        title="Copy what each person pays, to send to your group"
+                        title={tr("Copy what each person pays, to send to your group")}
                       >
-                        {copiedId === s.id ? "Copied" : "Copy split"}
+                        {tr(copiedId === s.id ? "Copied" : "Copy split")}
                       </button>
                     )}
-                    <button className="btn h-7" disabled={!sameCoupon} onClick={() => (onRestore(s), onClose())} title={sameCoupon ? undefined : "This slip belongs to another coupon"}>
-                      Restore
+                    <button className="btn h-7" disabled={!sameCoupon} onClick={() => (onRestore(s), onClose())} title={sameCoupon ? undefined : tr("This slip belongs to another coupon")}>
+                      {tr("Restore")}
                     </button>
-                    <button className="btn btn-ghost h-7 text-bad" onClick={() => onDelete(s.id)} aria-label={`Delete ${s.name}`}>
-                      Delete
+                    <button className="btn btn-ghost h-7 text-bad" onClick={() => onDelete(s.id)} aria-label={tr("Delete {name}", { name: s.name })}>
+                      {tr("Delete")}
                     </button>
                   </div>
                 </li>
@@ -227,17 +233,17 @@ export function SlipsModal({
 
       {tab === "history" &&
         (runs.length === 0 ? (
-          <p className="text-sm text-ink-3">No strategy runs yet. Each Generate is recorded here.</p>
+          <p className="text-sm text-ink-3">{tr("No strategy runs yet. Each Generate is recorded here.")}</p>
         ) : (
           <div className="min-w-0 max-w-full overflow-x-auto"><table className="sports-grid">
             <thead>
               <tr>
-                <th>When</th>
-                <th>Strategy</th>
-                <th className="text-right">Doubles</th>
-                <th className="text-right">Lines</th>
-                <th className="text-right">Stake</th>
-                <th className="text-right">Win chance</th>
+                <th>{tr("When")}</th>
+                <th>{tr("Strategy")}</th>
+                <th className="text-right">{tr("Doubles")}</th>
+                <th className="text-right">{tr("Lines")}</th>
+                <th className="text-right">{tr("Stake")}</th>
+                <th className="text-right">{tr("Win chance")}</th>
                 <th />
               </tr>
             </thead>
@@ -250,7 +256,7 @@ export function SlipsModal({
                       <span className="num">{when(r.at)}</span>
                       {!same && <span className="meta block">{r.couponTitle}</span>}
                     </td>
-                    <td>{STRATEGIES[r.strategy]?.label ?? r.strategy}</td>
+                    <td>{STRATEGIES[r.strategy] ? tr(STRATEGIES[r.strategy].label) : r.strategy}</td>
                     <td className="num text-right">{r.doubles}</td>
                     <td className="num text-right">{r.lines}</td>
                     <td className="num text-right">{kes(r.cost)}</td>
@@ -259,10 +265,10 @@ export function SlipsModal({
                       <button
                         className="btn h-7"
                         disabled={!same || !onReapply}
-                        title={same ? "Generate this strategy again on the current coupon" : "Ran on a different coupon"}
+                        title={tr(same ? "Generate this strategy again on the current coupon" : "Ran on a different coupon")}
                         onClick={() => (onReapply?.(r), onClose())}
                       >
-                        Re-apply
+                        {tr("Re-apply")}
                       </button>
                     </td>
                   </tr>
@@ -274,9 +280,7 @@ export function SlipsModal({
       {tab === "backup" && (
         <div className="space-y-4 text-sm">
           <p className="text-ink-2">
-            Your saved slips, strategy history, settled and past rounds, spending limit and prize pools are kept in this browser. Download a
-            backup to keep them safe or move them to another phone or computer. Restoring merges: nothing on this device is deleted, and
-            the most recently updated copy of each slip or round wins.
+            {tr("Your saved slips, strategy history, settled and past rounds, spending limit and prize pools are kept in this browser. Download a backup to keep them safe or move them to another phone or computer. Restoring merges: nothing on this device is deleted, and the most recently updated copy of each slip or round wins.")}
           </p>
           <div className="flex flex-wrap gap-2">
             <button
@@ -285,36 +289,42 @@ export function SlipsModal({
                 const b = exportBackup();
                 download(`sportspredicta-backup-${b.exportedAt.slice(0, 10)}.json`, JSON.stringify(b, null, 2), "application/json");
                 setBackupNote({
-                  text: `Downloaded ${b.slips.length} slip${b.slips.length === 1 ? "" : "s"}, ${Object.keys(b.rounds).length} round${Object.keys(b.rounds).length === 1 ? "" : "s"} and ${b.runs.length} strategy run${b.runs.length === 1 ? "" : "s"}.`,
+                  text: tr("Downloaded {slips}, {rounds} and {runs}.", {
+                    slips: plural(b.slips.length, "{n} slip", "{n} slips"),
+                    rounds: plural(Object.keys(b.rounds).length, "{n} round", "{n} rounds"),
+                    runs: plural(b.runs.length, "{n} strategy run", "{n} strategy runs"),
+                  }),
                   ok: true,
                 });
               }}
             >
-              Download backup
+              {tr("Download backup")}
             </button>
             <label className="btn cursor-pointer">
-              Restore from file
+              {tr("Restore from file")}
               <input
                 type="file"
                 accept="application/json,.json"
                 className="sr-only"
-                aria-label="Restore from file"
+                aria-label={tr("Restore from file")}
                 onChange={async (e) => {
                   const file = e.target.files?.[0];
                   e.target.value = "";
                   if (!file) return;
                   try {
                     const r = restoreBackup(JSON.parse(await file.text()));
-                    const parts = [
-                      `${r.slips} slip${r.slips === 1 ? "" : "s"}`,
-                      `${r.rounds} round${r.rounds === 1 ? "" : "s"}`,
-                      `${r.runs} strategy run${r.runs === 1 ? "" : "s"}`,
-                    ];
-                    const text = `Restored ${parts.join(", ")}${r.settings ? ", plus settings" : ""} to this device.`;
+                    const vars = {
+                      slips: plural(r.slips, "{n} slip", "{n} slips"),
+                      rounds: plural(r.rounds, "{n} round", "{n} rounds"),
+                      runs: plural(r.runs, "{n} strategy run", "{n} strategy runs"),
+                    };
+                    const text = r.settings
+                      ? tr("Restored {slips}, {rounds}, {runs}, plus settings to this device.", vars)
+                      : tr("Restored {slips}, {rounds}, {runs} to this device.", vars);
                     setBackupNote({ text, ok: true });
                     onRestored?.(text);
                   } catch (err) {
-                    setBackupNote({ text: err instanceof SyntaxError ? "That file isn't valid JSON." : (err as Error).message, ok: false });
+                    setBackupNote({ text: err instanceof SyntaxError ? tr("That file isn't valid JSON.") : translateMessage((err as Error).message), ok: false });
                   }
                 }}
               />

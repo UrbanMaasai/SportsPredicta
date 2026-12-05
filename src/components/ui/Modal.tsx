@@ -1,3 +1,4 @@
+import { translate } from "../../i18n";
 import { useEffect, useId, useRef, type ReactNode } from "react";
 
 const FOCUSABLE = 'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
@@ -69,7 +70,7 @@ export function Modal({
             <h2 id={titleId} className="text-base font-semibold">{title}</h2>
             {subtitle && <p className="meta mt-0.5">{subtitle}</p>}
           </div>
-          <button className="btn btn-ghost h-7 px-2" onClick={onClose} aria-label="Close">
+          <button className="btn btn-ghost h-7 px-2" onClick={onClose} aria-label={translate("Close")}>
             ✕
           </button>
         </div>

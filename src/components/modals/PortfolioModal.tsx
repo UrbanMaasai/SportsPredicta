@@ -4,9 +4,10 @@ import { RULES } from "../../domain/jackpot";
 import { MAX_PORTFOLIO_SLIPS, portfolioSummary, type PortfolioSlip } from "../../domain/portfolio";
 import { kes } from "../../lib/api";
 import { Modal } from "../ui/Modal";
+import { translate, useT } from "../../i18n";
 
 const OUTS: Outcome[] = ["1", "X", "2"];
-const oneIn = (p: number) => (p > 0 ? `1 in ${Math.round(1 / p).toLocaleString()}` : "—");
+const oneIn = (p: number) => (p > 0 ? translate("1 in {n}", { n: Math.round(1 / p).toLocaleString() }) : "—");
 
 export function PortfolioModal({
   open,
@@ -21,10 +22,11 @@ export function PortfolioModal({
   currentSelections: Selections;
   slips: Slip[];
 }) {
+  const t = useT();
   const rules = RULES[coupon.kind];
   const candidates: PortfolioSlip[] = useMemo(
     () => [
-      { key: "current", name: "Current slip", selections: currentSelections },
+      { key: "current", name: t("Current slip"), selections: currentSelections },
       ...slips.filter((s) => s.couponId === coupon.id).map((s) => ({ key: s.id, name: s.name, selections: s.selections })),
     ],
     [slips, coupon.id, currentSelections],
@@ -47,14 +49,14 @@ export function PortfolioModal({
       open={open}
       onClose={onClose}
       width="max-w-5xl"
-      title="Slip portfolio"
-      subtitle="Combine slips on this coupon: total cost, the exact chance at least one lands, and which outcomes no slip covers."
+      title={t("Slip portfolio")}
+      subtitle={t("Combine slips on this coupon: total cost, the exact chance at least one lands, and which outcomes no slip covers.")}
     >
       {candidates.length < 2 && (
-        <p className="mb-3 text-sm text-ink-2">Save slips on this coupon (Save in the slip panel) to combine them with the current one.</p>
+        <p className="mb-3 text-sm text-ink-2">{t("Save slips on this coupon (Save in the slip panel) to combine them with the current one.")}</p>
       )}
       <fieldset className="flex flex-wrap gap-x-5 gap-y-2">
-        <legend className="meta mb-1">Slips in the portfolio (up to {MAX_PORTFOLIO_SLIPS})</legend>
+        <legend className="meta mb-1">{t("Slips in the portfolio (up to {n})", { n: MAX_PORTFOLIO_SLIPS })}</legend>
         {candidates.map((c) => (
           <label key={c.key} className="flex items-center gap-2 text-sm">
             <input type="checkbox" className="size-4 accent-[--color-accent]" checked={picked.has(c.key)} onChange={() => toggle(c.key)} />
@@ -65,11 +67,11 @@ export function PortfolioModal({
 
       <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-5">
         {[
-          ["Slips", String(summary.slips)],
-          ["Lines", `${summary.totalLines.toLocaleString()}`],
-          ["Cost", kes(summary.totalCost)],
-          ["Any slip lands", oneIn(summary.probability)],
-          ["Best single slip", oneIn(summary.bestSingle)],
+          [t("Slips"), String(summary.slips)],
+          [t("Lines"), `${summary.totalLines.toLocaleString()}`],
+          [t("Cost"), kes(summary.totalCost)],
+          [t("Any slip lands"), oneIn(summary.probability)],
+          [t("Best single slip"), oneIn(summary.bestSingle)],
         ].map(([k, v]) => (
           <div key={k} className="bg-surface px-4 py-3">
             <dt className="meta">{k}</dt>
@@ -78,24 +80,33 @@ export function PortfolioModal({
         ))}
       </dl>
       <p className="meta mt-2">
-        <span className="num">{summary.distinctLines.toLocaleString()}</span> distinct lines
+        {t("{n} distinct lines", { n: summary.distinctLines.toLocaleString() })}
         {summary.duplicateLines > 0 && (
           <>
             <span className="sep" />
             <span className="text-warn">
-              <span className="num">{summary.duplicateLines.toLocaleString()}</span> duplicate line{summary.duplicateLines === 1 ? "" : "s"} (
-              {kes(summary.duplicateLines * rules.stake)} paying for the same outcome twice)
+              {t(summary.duplicateLines === 1 ? "{n} duplicate line ({amount} paying for the same outcome twice)" : "{n} duplicate lines ({amount} paying for the same outcome twice)", {
+                n: summary.duplicateLines.toLocaleString(),
+                amount: kes(summary.duplicateLines * rules.stake),
+              })}
             </span>
           </>
         )}
         <span className="sep" />
-        Probabilities use the form-adjusted model.
+        {t("Probabilities use the form-adjusted model.")}
       </p>
 
       {gaps.length > 0 && summary.slips > 0 && (
         <p className="mt-3 text-sm text-ink-2">
-          <span className="font-medium text-bad">{gaps.length} leg{gaps.length === 1 ? "" : "s"} with uncovered outcomes.</span>{" "}
-          The riskiest: {gaps.slice(0, 3).map((l) => `leg ${l.fixture.leg} (${l.uncovered.join("/")})`).join(", ")}. If any of those happen, every slip loses.
+          <span className="font-medium text-bad">
+            {t(gaps.length === 1 ? "{n} leg with uncovered outcomes." : "{n} legs with uncovered outcomes.", { n: gaps.length })}
+          </span>{" "}
+          {t("The riskiest: {list}. If any of those happen, every slip loses.", {
+            list: gaps
+              .slice(0, 3)
+              .map((l) => t("leg {n} ({picks})", { n: l.fixture.leg, picks: l.uncovered.join("/") }))
+              .join(", "),
+          })}
         </p>
       )}
 
@@ -103,13 +114,13 @@ export function PortfolioModal({
         <thead>
           <tr>
             <th>#</th>
-            <th>Fixture</th>
+            <th>{t("Fixture")}</th>
             {OUTS.map((o) => (
               <th key={o} className="text-center">
                 {o}
               </th>
             ))}
-            <th className="text-right">Covered</th>
+            <th className="text-right">{t("Covered")}</th>
           </tr>
         </thead>
         <tbody>
@@ -127,7 +138,7 @@ export function PortfolioModal({
                       className={`num inline-grid h-7 w-12 place-items-center rounded-md text-[12px] ${
                         n === 0 ? "bg-bad-soft text-bad" : n === summary.slips ? "bg-accent text-white" : "bg-accent-soft text-accent"
                       }`}
-                      title={n === 0 ? "No slip covers this outcome" : `${n} of ${summary.slips} slips`}
+                      title={n === 0 ? t("No slip covers this outcome") : t("{n} of {total} slips", { n, total: summary.slips })}
                     >
                       {n === 0 ? "—" : `${n}/${summary.slips}`}
                     </span>
@@ -140,8 +151,9 @@ export function PortfolioModal({
         </tbody>
       </table></div>
       <p className="meta mt-2">
-        Covered = model probability that the leg’s result is in at least one slip. Multiplying these gives a ceiling of{" "}
-        <span className="num">{oneIn(summary.ceiling)}</span>. The portfolio only reaches it if every combination is held.
+        {t("Covered = model probability that the leg’s result is in at least one slip. Multiplying these gives a ceiling of {odds}. The portfolio only reaches it if every combination is held.", {
+          odds: oneIn(summary.ceiling),
+        })}
       </p>
     </Modal>
   );

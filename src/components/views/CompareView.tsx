@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import type { Fixture, Outcome, Selections } from "../../domain/types";
 import { compareStrategies } from "../../domain/strategies";
 import { formatOdds, oddsFor, predictability } from "../../domain/odds";
@@ -14,6 +15,7 @@ export function CompareView({
   maxDoubles: number;
   onApplyHedges: (sel: Selections) => void;
 }) {
+  const t = useT();
   const rows = compareStrategies(fixtures);
   const agree = rows.filter((r) => r.agree).length;
   const hedges = rows.filter((r) => r.hedge);
@@ -31,30 +33,30 @@ export function CompareView({
   return (
     <section className="panel">
       <div className="panel-h">
-        <span>Conservative vs Bold</span>
+        <span>{t("Conservative vs Bold")}</span>
         <button className="btn h-7" onClick={applyHedges} disabled={hedges.length === 0}>
-          Hedge {Math.min(hedges.length, maxDoubles)} disagreement{hedges.length === 1 ? "" : "s"}
+          {t(hedges.length === 1 ? "Hedge {n} disagreement" : "Hedge {n} disagreements", { n: Math.min(hedges.length, maxDoubles) })}
         </button>
       </div>
       <p className="meta px-4 pt-3">
-        <span className="num">{agree}</span> of <span className="num">{rows.length}</span> legs agree
+        {t("{n} of {total} legs agree", { n: agree, total: rows.length })}
         <span className="sep" />
-        <span className="num">{hedges.length}</span> hedging opportunities
+        {t("{n} hedging opportunities", { n: hedges.length })}
         <span className="sep" />
-        Disagreements are candidates for a double chance.
+        {t("Disagreements are candidates for a double chance.")}
       </p>
       <div className="overflow-x-auto p-2">
         <table className="sports-grid">
           <thead>
             <tr>
               <th>#</th>
-              <th>Fixture</th>
+              <th>{t("Fixture")}</th>
               {OUTS.map((o) => (
                 <th key={o} className="text-center">
                   {o}
                 </th>
               ))}
-              <th>Verdict</th>
+              <th>{t("Verdict")}</th>
             </tr>
           </thead>
           <tbody>
@@ -63,7 +65,7 @@ export function CompareView({
                 <td className="num text-ink-3">{r.fixture.leg}</td>
                 <td className="font-medium">
                   {r.fixture.home} <span className="text-ink-3">v</span> {r.fixture.away}
-                  {r.fixture.oddsMissing && <span className="meta block font-normal text-warn">No odds: picks treat it as evenly matched</span>}
+                  {r.fixture.oddsMissing && <span className="meta block font-normal text-warn">{t("No odds: picks treat it as evenly matched")}</span>}
                 </td>
                 {OUTS.map((o) => {
                   const c = r.conservative === o;
@@ -74,7 +76,7 @@ export function CompareView({
                         className={`num mx-auto grid h-8 w-16 place-items-center rounded-md text-[13px] ${
                           c && b ? "bg-accent text-white" : c ? "bg-accent-soft text-accent" : b ? "bg-warn-soft text-warn" : "text-ink-3"
                         }`}
-                        title={c && b ? "Both strategies" : c ? "Conservative" : b ? "Bold" : undefined}
+                        title={c && b ? t("Both strategies") : c ? t("Conservative") : b ? t("Bold") : undefined}
                       >
                         {r.fixture.oddsMissing ? <span className="text-[11px]">{o}</span> : formatOdds(oddsFor(r.fixture.odds, o))}
                       </div>
@@ -83,9 +85,9 @@ export function CompareView({
                 })}
                 <td className="text-sm">
                   {r.agree ? (
-                    <span className="text-ink-2">Agree on {r.conservative}</span>
+                    <span className="text-ink-2">{t("Agree on {pick}", { pick: r.conservative })}</span>
                   ) : (
-                    <span className="text-warn">Hedge {r.hedge!.join("")}</span>
+                    <span className="text-warn">{t("Hedge {picks}", { picks: r.hedge!.join("") })}</span>
                   )}
                 </td>
               </tr>
@@ -94,11 +96,11 @@ export function CompareView({
         </table>
       </div>
       <p className="meta border-t border-line px-4 py-2">
-        <span className="text-accent">■</span> Conservative
+        <span className="text-accent">■</span> {t("Conservative")}
         <span className="sep" />
-        <span className="text-warn">■</span> Bold
+        <span className="text-warn">■</span> {t("Bold")}
         <span className="sep" />
-        Solid fill: both agree
+        {t("Solid fill: both agree")}
       </p>
     </section>
   );

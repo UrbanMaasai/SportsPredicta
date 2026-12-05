@@ -9,13 +9,16 @@ import { RadarChart } from "../charts/RadarChart";
 import { FormSparkline } from "../charts/FormSparkline";
 import { DriftChart } from "./DriftModal";
 import { C } from "../charts/useD3";
+import { useLang, useT } from "../../i18n";
 
 export function MatchModal({ open, onClose, fixture }: { open: boolean; onClose: () => void; fixture: Fixture | undefined }) {
+  const t = useT();
+  const lang = useLang();
   if (!fixture) return null;
   const p = impliedProbabilities(fixture.odds);
   const m = modelProbabilities(fixture);
   const side = slumpSide(fixture);
-  const outs: [Outcome, string][] = [["1", fixture.home], ["X", "Draw"], ["2", fixture.away]];
+  const outs: [Outcome, string][] = [["1", fixture.home], ["X", t("Draw")], ["2", fixture.away]];
   return (
     <Modal
       open={open}
@@ -24,22 +27,22 @@ export function MatchModal({ open, onClose, fixture }: { open: boolean; onClose:
       title={`${fixture.home} v ${fixture.away}`}
       subtitle={
         <>
-          Leg {fixture.leg}
+          {t("Leg {n}", { n: fixture.leg })}
           <span className="sep" />
           {fixture.league}
           <span className="sep" />
-          <span className="num">{new Date(fixture.kickoff).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short" })}</span>
+          <span className="num">{new Date(fixture.kickoff).toLocaleString(lang === "sw" ? "sw-KE" : "en-KE", { dateStyle: "medium", timeStyle: "short" })}</span>
           {fixture.oddsMissing ? (
             <>
               <span className="sep" />
-              <span className="text-warn">No odds from the source</span>
+              <span className="text-warn">{t("No odds from the source")}</span>
             </>
           ) : (
             <>
               <span className="sep" />
-              Margin <span className="num">{(overround(fixture.odds) * 100).toFixed(1)}%</span>
+              {t("Margin")} <span className="num">{(overround(fixture.odds) * 100).toFixed(1)}%</span>
               <span className="sep" />
-              Predictability <span className="num">{Math.round(predictability(fixture.odds) * 100)}</span>
+              {t("Predictability")} <span className="num">{Math.round(predictability(fixture.odds) * 100)}</span>
             </>
           )}
         </>
@@ -47,25 +50,26 @@ export function MatchModal({ open, onClose, fixture }: { open: boolean; onClose:
     >
       {side && (
         <p className="mb-3 text-sm text-bad">
-          Slump warning: {side === "both" ? "both sides are" : `${side === "home" ? fixture.home : fixture.away} is`} on a run of 3+ consecutive defeats.
+          {side === "both"
+            ? t("Slump warning: both sides are on a run of 3+ consecutive defeats.")
+            : t("Slump warning: {team} is on a run of 3+ consecutive defeats.", { team: side === "home" ? fixture.home : fixture.away })}
         </p>
       )}
       <div className="grid gap-5 md:grid-cols-2 [&>section]:min-w-0">
         <section>
-          <h3 className="mb-2 text-sm font-semibold">Probabilities</h3>
+          <h3 className="mb-2 text-sm font-semibold">{t("Probabilities")}</h3>
           {fixture.oddsMissing && (
             <p className="mb-2 text-sm text-warn">
-              The coupon printed no odds for this match, so these are placeholder chances for an even game, not market prices. Use{" "}
-              <span className="font-medium">Find market odds</span> in Import to fill them in.
+              {t("The coupon printed no odds for this match, so these are placeholder chances for an even game, not market prices. Use Find market odds in Import to fill them in.")}
             </p>
           )}
           <table className="w-full text-sm">
             <thead>
               <tr className="meta text-left">
-                <th className="py-1 font-medium">Outcome</th>
-                <th className="py-1 text-right font-medium">Odds</th>
-                <th className="py-1 text-right font-medium">Market</th>
-                <th className="py-1 text-right font-medium">Form model</th>
+                <th className="py-1 font-medium">{t("Outcome")}</th>
+                <th className="py-1 text-right font-medium">{t("Odds")}</th>
+                <th className="py-1 text-right font-medium">{t("Market")}</th>
+                <th className="py-1 text-right font-medium">{t("Form model")}</th>
               </tr>
             </thead>
             <tbody>
@@ -82,9 +86,9 @@ export function MatchModal({ open, onClose, fixture }: { open: boolean; onClose:
             </tbody>
           </table>
 
-          <h3 className="mb-2 mt-5 text-sm font-semibold">Form</h3>
+          <h3 className="mb-2 mt-5 text-sm font-semibold">{t("Form")}</h3>
           {!formIsReal(fixture) ? (
-            <p className="text-sm text-ink-2">The source supplied no recent results for these teams, so form isn't shown or used in the probabilities.</p>
+            <p className="text-sm text-ink-2">{t("The source supplied no recent results for these teams, so form isn't shown or used in the probabilities.")}</p>
           ) : ([["home", fixture.home, fixture.homeForm], ["away", fixture.away, fixture.awayForm]] as const).map(([k, name, form]) => {
             const s = currentStreak(form);
             return (
@@ -94,23 +98,23 @@ export function MatchModal({ open, onClose, fixture }: { open: boolean; onClose:
                   <span className="num tracking-[0.15em]">{form.join("")}</span>
                   <FormSparkline form={form} width={72} height={20} />
                   <span className="meta num w-20 text-right">
-                    {s ? `${s.result}${s.length}` : "—"} · {formPoints(form).toFixed(1)} ppg
+                    {s ? `${s.result}${s.length}` : "—"} · {t("{n} ppg", { n: formPoints(form).toFixed(1) })}
                   </span>
                 </span>
               </div>
             );
           })}
-          {fixture.formModelled && formIsReal(fixture) && <p className="meta mt-1">Sample coupon: form is illustrative, modelled from market strength.</p>}
+          {fixture.formModelled && formIsReal(fixture) && <p className="meta mt-1">{t("Sample coupon: form is illustrative, modelled from market strength.")}</p>}
 
-          <h3 className="mb-2 mt-5 text-sm font-semibold">Head-to-head margins</h3>
+          <h3 className="mb-2 mt-5 text-sm font-semibold">{t("Head-to-head margins")}</h3>
           {h2hIsReal(fixture) ? (
             <H2HChart margins={fixture.h2h} home={fixture.home} away={fixture.away} width={380} />
           ) : (
-            <p className="text-sm text-ink-2">No head-to-head results from the source.</p>
+            <p className="text-sm text-ink-2">{t("No head-to-head results from the source.")}</p>
           )}
         </section>
         <section>
-          <h3 className="mb-2 text-sm font-semibold">Tactical radar</h3>
+          <h3 className="mb-2 text-sm font-semibold">{t("Tactical radar")}</h3>
           <div className="flex justify-center">
             <RadarChart axes={tacticalProfile(fixture)} size={280} />
           </div>
@@ -119,7 +123,7 @@ export function MatchModal({ open, onClose, fixture }: { open: boolean; onClose:
             <span className="sep" />
             <span style={{ color: C.away }}>■</span> {fixture.away}
           </p>
-          <h3 className="mb-2 mt-5 text-sm font-semibold">Odds drift</h3>
+          <h3 className="mb-2 mt-5 text-sm font-semibold">{t("Odds drift")}</h3>
           <DriftChart fixture={fixture} />
         </section>
       </div>

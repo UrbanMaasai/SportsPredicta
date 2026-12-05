@@ -24,6 +24,7 @@ import { useMediaQuery } from "./hooks/useMediaQuery";
 import { useAutomation } from "./hooks/useAutomation";
 import { loadAutomation, saveAutomation } from "./lib/automation";
 import { pruneAutomation } from "./domain/automation";
+import { msg, translate, translateMessage, useT } from "./i18n";
 import { validateSlip } from "./domain/jackpot";
 import { api, kes } from "./lib/api";
 import { applyOddsToFixtures } from "./domain/parser";
@@ -74,11 +75,11 @@ function prefetchDialogs() {
 }
 
 const SOURCE_LABEL = {
-  seed: "Sample coupon — Import to load the live SportPesa fixtures",
-  live: "Live search",
-  ocr: "Screenshot OCR",
-  text: "Pasted text",
-  import: "Imported",
+  seed: msg("Sample coupon — Import to load the live SportPesa fixtures"),
+  live: msg("Live search"),
+  ocr: msg("Screenshot OCR"),
+  text: msg("Pasted text"),
+  import: msg("Imported"),
 } as const;
 
 const PRIZE_KEY = "sp.prizes.v1";
@@ -95,6 +96,7 @@ function loadPrizes(): Record<JackpotKind, PrizeTable> {
 export default function App() {
   const { kind, setKind, view, setView, state, rules, actions, canUndo, canRedo, restoredNotice, invalidNotice } = useJackpot();
   const modals = useModals();
+  const t = useT();
   // The page only needs coarse time (coupon closing, results due); countdowns tick on their own each second.
   const now = useNow(10_000);
   const auth = useAuthAndSlips();
@@ -106,9 +108,9 @@ export default function App() {
   const [prizes, setPrizes] = useState(loadPrizes);
   const [notice, setNotice] = useState<string | null>(
     invalidNotice.length
-      ? "Your saved coupon couldn't be read (it may be from an older version), so the upcoming round was loaded. Saved slips, results and history are unaffected."
+      ? translate("Your saved coupon couldn't be read (it may be from an older version), so the upcoming round was loaded. Saved slips, results and history are unaffected.")
       : restoredNotice.length
-        ? "A saved coupon had already kicked off, so it was replaced with the upcoming round."
+        ? translate("A saved coupon had already kicked off, so it was replaced with the upcoming round.")
         : null,
   );
 
@@ -136,14 +138,14 @@ export default function App() {
     try {
       const shared = decodeShare(encoded);
       if (!isCouponOpen(shared.coupon)) {
-        setNotice("That shared slip’s coupon has already kicked off, so it wasn’t loaded.");
+        setNotice(translate("That shared slip’s coupon has already kicked off, so it wasn’t loaded."));
         return;
       }
       setKind(shared.coupon.kind);
       actions.loadSlip(shared.coupon, shared.selections, shared.excluded);
-      setNotice(`Loaded a shared ${shared.coupon.title} slip. Save it to keep a copy.`);
+      setNotice(translate("Loaded a shared {title} slip. Save it to keep a copy.", { title: shared.coupon.title }));
     } catch (e) {
-      setNotice((e as Error).message);
+      setNotice(translateMessage((e as Error).message));
     }
     // Run once on first load only.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -175,7 +177,7 @@ export default function App() {
     [auth.slips, stake, minute, modals.current],
   );
   const fixtures = coupon.fixtures;
-  const strategyLabel = strategy === "custom" ? "Custom" : STRATEGIES[strategy].label;
+  const strategyLabel = strategy === "custom" ? t("Custom") : t(STRATEGIES[strategy].label);
   const first = fixtures[0];
 
   /** Generate a strategy slip and log the run to strategy history. */
@@ -198,7 +200,7 @@ export default function App() {
   };
 
   const saveSlip = (name: string) => {
-    const t = new Date().toISOString();
+    const at = new Date().toISOString();
     const slip: Slip = {
       id: crypto.randomUUID(),
       kind,
@@ -207,11 +209,11 @@ export default function App() {
       strategy,
       selections,
       excluded,
-      createdAt: t,
-      updatedAt: t,
+      createdAt: at,
+      updatedAt: at,
     };
     auth.save(slip);
-    setNotice(`Saved “${name}”${auth.user ? " to your account" : " on this device"}.`);
+    setNotice(auth.user ? t("Saved “{name}” to your account.", { name }) : t("Saved “{name}” on this device.", { name }));
   };
 
   const [oddsBusy, setOddsBusy] = useState(false);
@@ -224,7 +226,7 @@ export default function App() {
    */
   const refreshOdds = async (auto = false) => {
     const targets = fixtures.filter((f) => f.kickoffEstimated || new Date(f.kickoff).getTime() > Date.now());
-    if (targets.length === 0) return auto ? undefined : setNotice("Every match has kicked off, so the odds can no longer change.");
+    if (targets.length === 0) return auto ? undefined : setNotice(t("Every match has kicked off, so the odds can no longer change."));
     setOddsBusy(true);
     try {
       const res = await api.odds(targets.map((f) => ({ home: f.home, away: f.away, kickoff: f.kickoff })));
@@ -232,17 +234,18 @@ export default function App() {
       if (up.filled + up.moved > 0) actions.updateCoupon({ ...coupon, fixtures: up.fixtures });
       const left = up.fixtures.filter((f) => f.oddsMissing).length;
       const parts: string[] = [];
-      if (up.filled) parts.push(`Added market odds for ${up.filled} leg${up.filled === 1 ? "" : "s"}`);
-      if (up.moved) parts.push(`${up.filled ? "prices" : "Prices"} moved on ${up.moved} leg${up.moved === 1 ? "" : "s"} (see Odds drift)`);
+      if (up.filled) parts.push(t(up.filled === 1 ? "Added market odds for {n} leg" : "Added market odds for {n} legs", { n: up.filled }));
+      if (up.moved) parts.push(t(up.moved === 1 ? "prices moved on {n} leg (see Odds drift)" : "prices moved on {n} legs (see Odds drift)", { n: up.moved }));
+      if (parts.length) parts[0] = parts[0][0].toUpperCase() + parts[0].slice(1);
       // An automatic refresh only speaks up when something changed.
       if (auto && parts.length === 0) return;
       setNotice(
         parts.length === 0
-          ? "No new prices found. Try again closer to kickoff."
-          : `${auto ? "Odds refreshed automatically: " : ""}${parts.join("; ")}.${up.filled ? " Generate again to use them in your picks." : ""}${left ? ` ${left} still without odds.` : ""}`,
+          ? t("No new prices found. Try again closer to kickoff.")
+          : `${auto ? t("Odds refreshed automatically:") + " " : ""}${parts.join("; ")}.${up.filled ? " " + t("Generate again to use them in your picks.") : ""}${left ? " " + t("{n} still without odds.", { n: left }) : ""}`,
       );
     } catch (e) {
-      if (!auto) setNotice((e as Error).message);
+      if (!auto) setNotice(translateMessage((e as Error).message));
     } finally {
       setOddsBusy(false);
     }
@@ -266,7 +269,7 @@ export default function App() {
   /** Record (or undo) that a saved slip was bought on SportPesa; its stake then counts in Bankroll. */
   const placeSlip = (s: Slip, placed: boolean) => {
     auth.save(setPlaced(s, placed, new Date().toISOString(), s.couponId === coupon.id ? fixtures : undefined));
-    setNotice(placed ? `Marked “${s.name}” as placed. Track it under Bankroll.` : `“${s.name}” is no longer counted as placed.`);
+    setNotice(placed ? t("Marked “{name}” as placed. Track it under Bankroll.", { name: s.name }) : t("“{name}” is no longer counted as placed.", { name: s.name }));
   };
 
   return (
@@ -292,25 +295,26 @@ export default function App() {
             <Meta className="mt-0.5">
               <span>{coupon.title}</span>
               <span>
-                <span className="num">{fixtures.length}</span> fixtures
+                {t("{n} fixtures", { n: fixtures.length })}
               </span>
               {first && !first.kickoffEstimated && (
                 <span>
-                  First kickoff in <Countdown iso={first.kickoff} className="num" />
+                  {t("First kickoff in")} <Countdown iso={first.kickoff} className="num" />
                 </span>
               )}
               {fixtures.some((f) => f.oddsMissing) && (
-                <span className="text-warn" title="The coupon printed no odds for these fixtures; strategies treat them as evenly matched.">
-                  <span className="num">{fixtures.filter((f) => f.oddsMissing).length}</span> without odds
+                <span className="text-warn" title={t("The coupon printed no odds for these fixtures; strategies treat them as evenly matched.")}>
+                  {t("{n} without odds", { n: fixtures.filter((f) => f.oddsMissing).length })}
                 </span>
               )}
               {fixtures.some((f) => f.kickoffEstimated) && (
                 <span className="text-warn">
-                  <span className="num">{fixtures.filter((f) => f.kickoffEstimated).length}</span> kickoff time
-                  {fixtures.filter((f) => f.kickoffEstimated).length === 1 ? "" : "s"} missing from the source
+                  {t(fixtures.filter((f) => f.kickoffEstimated).length === 1 ? "{n} kickoff time missing from the source" : "{n} kickoff times missing from the source", {
+                    n: fixtures.filter((f) => f.kickoffEstimated).length,
+                  })}
                 </span>
               )}
-              <span className={fixtures[0]?.source === "seed" ? "text-warn" : undefined}>{SOURCE_LABEL[fixtures[0]?.source ?? "seed"]}</span>
+              <span className={fixtures[0]?.source === "seed" ? "text-warn" : undefined}>{t(SOURCE_LABEL[fixtures[0]?.source ?? "seed"])}</span>
             </Meta>
           </div>
           {fixtures[0]?.source !== "seed" && (
@@ -319,12 +323,12 @@ export default function App() {
                 className="btn h-7 text-xs"
                 onClick={() => refreshOdds()}
                 disabled={oddsBusy || !online}
-                title={online ? "Look up current 1X2 market odds for matches that haven't kicked off" : "Needs a connection"}
+                title={online ? t("Look up current 1X2 market odds for matches that haven't kicked off") : t("Needs a connection")}
               >
-                {oddsBusy ? "Searching odds…" : fixtures.some((f) => f.oddsMissing) ? "Find odds" : "Refresh odds"}
+                {oddsBusy ? t("Searching odds…") : fixtures.some((f) => f.oddsMissing) ? t("Find odds") : t("Refresh odds")}
               </button>
               <button className="btn btn-ghost h-7 text-xs" onClick={actions.resetSample}>
-                Reset to sample
+                {t("Reset to sample")}
               </button>
             </span>
           )}
@@ -332,16 +336,16 @@ export default function App() {
 
         {!online && (
           <div className="mb-4 rounded-md border border-line bg-surface px-4 py-2 text-sm" role="status">
-            <span className="font-medium">You're offline.</span> Your coupon, picks, saved slips, results and every tool keep working from
-            this device. Live search, screenshot OCR, fetching results and cloud sync need a connection.
+            <span className="font-medium">{t("You're offline.")}</span>{" "}
+            {t("Your coupon, picks, saved slips, results and every tool keep working from this device. Live search, screenshot OCR, fetching results and cloud sync need a connection.")}
           </div>
         )}
 
         {updateReady && (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-surface px-4 py-2 text-sm" role="status">
-            <span>A new version of SportsPredicta is available.</span>
+            <span>{t("A new version of SportsPredicta is available.")}</span>
             <button className="btn btn-primary h-7" onClick={updateReady}>
-              Reload to update
+              {t("Reload to update")}
             </button>
           </div>
         )}
@@ -349,15 +353,15 @@ export default function App() {
         {!isCouponOpen(coupon, new Date(now)) && (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-warn/40 bg-warn-soft px-4 py-2 text-sm" role="alert">
             <span>
-              <span className="font-medium text-warn">This coupon has closed.</span> Its first match kicked off, so SportPesa no longer accepts
-              bets on it. Settle it under Results, or load the next round.
+              <span className="font-medium text-warn">{t("This coupon has closed.")}</span>{" "}
+              {t("Its first match kicked off, so SportPesa no longer accepts bets on it. Settle it under Results, or load the next round.")}
             </span>
             <span className="flex gap-2">
               <button className="btn h-7" onClick={() => modals.open("import")}>
-                Import next round
+                {t("Import next round")}
               </button>
               <button className="btn btn-ghost h-7" onClick={actions.resetSample}>
-                Next sample
+                {t("Next sample")}
               </button>
             </span>
           </div>
@@ -366,16 +370,17 @@ export default function App() {
         {awaiting.length > 0 && !resultsDismissed && (
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-surface px-4 py-2 text-sm" role="status">
             <span>
-              <span className="font-medium">Results due:</span>{" "}
-              {awaiting.length === 1 ? awaiting[0].coupon.title : `${awaiting.length} ${rules.name} rounds`} {awaiting.length === 1 ? "has" : "have"} finished.
-              Settle {awaiting.length === 1 ? "it" : "them"} to grade your slips and update Bankroll.
+              <span className="font-medium">{t("Results due:")}</span>{" "}
+              {awaiting.length === 1
+                ? t("{title} has finished. Settle it to grade your slips and update Bankroll.", { title: awaiting[0].coupon.title })
+                : t("{n} {name} rounds have finished. Settle them to grade your slips and update Bankroll.", { n: awaiting.length, name: rules.name })}
             </span>
             <span className="flex gap-2">
               <button className="btn h-7" onClick={() => (setResultsFor(awaiting[0].coupon.id), modals.open("results"))}>
-                Enter results
+                {t("Enter results")}
               </button>
               <button className="btn btn-ghost h-7" onClick={() => setResultsDismissed(true)}>
-                Later
+                {t("Later")}
               </button>
             </span>
           </div>
@@ -384,7 +389,7 @@ export default function App() {
         {notice && (
           <div className="mb-4 flex items-center justify-between rounded-md border border-line bg-surface px-4 py-2 text-sm" role="status">
             <span>{notice}</span>
-            <button className="text-ink-3 hover:text-ink" onClick={() => setNotice(null)} aria-label="Dismiss">
+            <button className="text-ink-3 hover:text-ink" onClick={() => setNotice(null)} aria-label={t("Dismiss")}>
               ✕
             </button>
           </div>
@@ -428,7 +433,11 @@ export default function App() {
               strategyLabel={strategyLabel}
               limitWarning={
                 limit.limit !== null && limit.exceeds
-                  ? `This slip costs ${kes(stake)}, more than the ${kes(limit.remaining ?? 0)} left of your ${kes(limit.limit)} monthly limit.`
+                  ? t("This slip costs {stake}, more than the {left} left of your {limit} monthly limit.", {
+                      stake: kes(stake),
+                      left: kes(limit.remaining ?? 0),
+                      limit: kes(limit.limit),
+                    })
                   : undefined
               }
             />
@@ -439,7 +448,7 @@ export default function App() {
         {view === "insights" && <InsightsView fixtures={fixtures} />}
 
         <p className="meta mt-8 text-center">
-          Analytics only. Probabilities are estimates derived from market prices and recent form; jackpot outcomes are uncertain. Bet responsibly · 18+.
+          {t("Analytics only. Probabilities are estimates derived from market prices and recent form; jackpot outcomes are uncertain. Bet responsibly · 18+.")}
         </p>
       </main>
 
@@ -447,18 +456,16 @@ export default function App() {
         <div
           className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-3 border-t border-line bg-surface/95 px-4 py-2.5 shadow-[0_-4px_12px_rgba(15,23,42,0.06)] backdrop-blur"
           role="region"
-          aria-label="Slip total"
+          aria-label={t("Slip total")}
         >
           <span className="text-sm">
-            <span className="num font-semibold">{lines}</span> line{lines === 1 ? "" : "s"} · <span className="num font-semibold">{kes(stake)}</span>
+            <span className="font-semibold">{t(lines === 1 ? "{n} line" : "{n} lines", { n: lines })}</span> · <span className="num font-semibold">{kes(stake)}</span>
             {slipErrors > 0 && (
-              <span className="block text-xs text-bad">
-                {slipErrors} issue{slipErrors === 1 ? "" : "s"} to fix
-              </span>
+              <span className="block text-xs text-bad">{t(slipErrors === 1 ? "{n} issue to fix" : "{n} issues to fix", { n: slipErrors })}</span>
             )}
           </span>
           <button className="btn btn-primary h-9" onClick={() => document.getElementById("slip-panel")?.scrollIntoView({ behavior: "smooth" })}>
-            View slip
+            {t("View slip")}
           </button>
         </div>
       )}
@@ -499,10 +506,10 @@ export default function App() {
             onRestored={(text) => (auth.reloadLocal(), setNotice(text))}
             syncLabel={
               auth.user
-                ? `Synced to Firestore as ${auth.user.email ?? auth.user.displayName}${auth.syncError ? ` · sync error: ${auth.syncError}` : ""}`
+                ? t("Synced to Firestore as {who}", { who: auth.user.email ?? auth.user.displayName ?? "" }) + (auth.syncError ? ` · ${t("sync error:")} ${auth.syncError}` : "")
                 : auth.firebaseEnabled
-                  ? "Stored on this device. Sign in with Google to sync across devices."
-                  : "Stored on this device (cloud sync not configured)."
+                  ? t("Stored on this device. Sign in with Google to sync across devices.")
+                  : t("Stored on this device (cloud sync not configured).")
             }
           />
         )}
