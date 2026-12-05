@@ -5,11 +5,12 @@ import { combinations, countByPicks, targetTier, tierPlans, ticketCost, validate
 import { couponHealth } from "../domain/health";
 import { formatSms, SMS_SHORTCODE } from "../domain/export";
 import { copyText, kes, kesCompact } from "../lib/api";
+import { translate, translateMessage, useLang, useT } from "../i18n";
 
 function oneIn(p: number): string {
   if (p <= 0) return "—";
   const n = 1 / p;
-  return n >= 1e6 ? `1 in ${(n / 1e6).toFixed(1)}M` : `1 in ${Math.round(n).toLocaleString()}`;
+  return translate("1 in {n}", { n: n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : Math.round(n).toLocaleString() });
 }
 
 export function SlipPanel({
@@ -47,6 +48,8 @@ export function SlipPanel({
   const [copied, setCopied] = useState(false);
   const [editPools, setEditPools] = useState(false);
   const [name, setName] = useState("");
+  const t = useT();
+  const lang = useLang();
 
   const copySms = async () => {
     if (await copyText(sms.messages.join("\n"))) {
@@ -57,17 +60,17 @@ export function SlipPanel({
 
   return (
     <aside id="slip-panel" className="scroll-mt-32 space-y-4">
-      <section className="panel" aria-label="Slip summary">
+      <section className="panel" aria-label={t("Slip summary")}>
         <div className="panel-h">
-          <span>Slip</span>
+          <span>{t("Slip")}</span>
           <span className="meta font-normal">{strategyLabel}</span>
         </div>
         <dl className="grid grid-cols-2 gap-px bg-line">
           {[
-            ["Lines", lines.toLocaleString()],
-            ["Stake", kes(cost)],
-            [rules.subTiers.length ? `Hit ${tier}/${rules.legs}` : "Win chance", oneIn(health.probability)],
-            ["Health", `${health.score} · ${health.grade}`],
+            [t("Lines"), lines.toLocaleString()],
+            [t("Stake"), kes(cost)],
+            [rules.subTiers.length ? t("Hit {tier}/{legs}", { tier, legs: rules.legs }) : t("Win chance"), oneIn(health.probability)],
+            [t("Health"), `${health.score} · ${health.grade}`],
           ].map(([k, v]) => (
             <div key={k} className="bg-surface px-4 py-3">
               <dt className="meta">{k}</dt>
@@ -76,23 +79,23 @@ export function SlipPanel({
           ))}
         </dl>
         <p className="meta border-t border-line px-4 py-2">
-          <span className="num">{counts.singles}</span> singles
+          {t("{n} singles", { n: counts.singles })}
           <span className="sep" />
-          <span className="num">{counts.doubles}</span>/{rules.maxDoubles} doubles
+          {t("{n}/{max} doubles", { n: counts.doubles, max: rules.maxDoubles })}
           {counts.triples > 0 && (
             <>
               <span className="sep" />
-              <span className="num">{counts.triples}</span> triples
+              {t("{n} triples", { n: counts.triples })}
             </>
           )}
           <span className="sep" />
-          KES <span className="num">{rules.stake}</span> per line
+          {t("KES {stake} per line", { stake: rules.stake })}
         </p>
       </section>
 
-      <section className="panel" aria-label="Coupon health">
+      <section className="panel" aria-label={t("Coupon health")}>
         <div className="panel-h">
-          <span>Coupon health</span>
+          <span>{t("Coupon health")}</span>
           <span className={`num ${health.score >= 75 ? "text-good" : health.score >= 50 ? "text-warn" : "text-bad"}`}>{health.score}/100</span>
         </div>
         <ul className="divide-y divide-line">
@@ -102,28 +105,28 @@ export function SlipPanel({
                 {c.status === "pass" ? "●" : c.status === "warn" ? "▲" : "■"}
               </span>
               <div>
-                <p className="font-medium">{c.label}</p>
-                <p className="meta">{c.detail}</p>
+                <p className="font-medium">{translateMessage(c.label, lang)}</p>
+                <p className="meta">{translateMessage(c.detail, lang)}</p>
               </div>
             </li>
           ))}
         </ul>
       </section>
 
-      <section className="panel" aria-label="Prize tiers">
+      <section className="panel" aria-label={t("Prize tiers")}>
         <div className="panel-h">
-          <span>{tiered ? "Tiers" : "Prize pool"}</span>
+          <span>{tiered ? t("Tiers") : t("Prize pool")}</span>
           <button className="text-xs font-medium text-accent hover:underline" onClick={() => setEditPools((v) => !v)}>
-            {editPools ? "Done" : "Edit pools"}
+            {editPools ? t("Done") : t("Edit pools")}
           </button>
         </div>
         <table className="w-full text-sm">
           <thead>
             <tr className="meta text-left">
-              <th className="px-4 py-2 font-medium">Tier</th>
-              {tiered && <th className="px-2 py-2 font-medium">Excl.</th>}
-              <th className="px-2 py-2 text-right font-medium">Pool</th>
-              <th className="px-4 py-2 text-right font-medium">×Stake</th>
+              <th className="px-4 py-2 font-medium">{t("Tier")}</th>
+              {tiered && <th className="px-2 py-2 font-medium">{t("Excl.")}</th>}
+              <th className="px-2 py-2 text-right font-medium">{t("Pool")}</th>
+              <th className="px-4 py-2 text-right font-medium">{t("×Stake")}</th>
             </tr>
           </thead>
           <tbody>
@@ -140,7 +143,7 @@ export function SlipPanel({
                       className="input num h-7 w-28 text-right"
                       value={prizes.pools[p.tier] ?? 0}
                       onChange={(e) => onPrizes({ pools: { ...prizes.pools, [p.tier]: Math.max(0, Number(e.target.value) || 0) } })}
-                      aria-label={`Prize pool for ${p.tier} correct`}
+                      aria-label={t("Prize pool for {n} correct", { n: p.tier })}
                     />
                   ) : (
                     kesCompact(p.pool)
@@ -153,29 +156,29 @@ export function SlipPanel({
         </table>
         <p className="meta border-t border-line px-4 py-2">
           {tiered
-            ? "Tick legs under Exclude to target a sub-jackpot. Pools are editable — set them from the live coupon."
-            : "Single-tier jackpot: all legs must be correct. Set the pool from the live coupon."}
+            ? t("Tick legs under Exclude to target a sub-jackpot. Pools are editable — set them from the live coupon.")
+            : t("Single-tier jackpot: all legs must be correct. Set the pool from the live coupon.")}
         </p>
       </section>
 
       <section className="panel" aria-label="SMS">
         <div className="panel-h">
-          <span>SMS to {SMS_SHORTCODE}</span>
+          <span>{t("SMS to {code}", { code: SMS_SHORTCODE })}</span>
           <button className="btn h-7" disabled={!sms.ok} onClick={copySms}>
-            {copied ? "Copied" : sms.messages.length > 1 ? `Copy ${sms.messages.length}` : "Copy"}
+            {copied ? t("Copied") : sms.messages.length > 1 ? t("Copy {n}", { n: sms.messages.length }) : t("Copy")}
           </button>
         </div>
         <div className="px-4 py-3">
           {sms.ok ? (
             <>
               <code className="num block break-all text-[13px]">{sms.messages[0]}</code>
-              {sms.messages.length > 1 && <p className="meta mt-1">+{sms.messages.length - 1} more lines — SMS takes one pick per leg.</p>}
+              {sms.messages.length > 1 && <p className="meta mt-1">{t("+{n} more lines — SMS takes one pick per leg.", { n: sms.messages.length - 1 })}</p>}
             </>
           ) : (
             <ul className="space-y-1 text-sm text-bad">
               {/* formatSms re-runs the same validation, so drop repeated messages. */}
               {[...new Set(issues.filter((i) => i.level === "error").map((i) => i.message).concat(sms.errors))].slice(0, 4).map((m) => (
-                <li key={m}>{m}</li>
+                <li key={m}>{translateMessage(m, lang)}</li>
               ))}
             </ul>
           )}
@@ -195,9 +198,9 @@ export function SlipPanel({
           setName("");
         }}
       >
-        <input className="input flex-1" placeholder="Name this slip" value={name} onChange={(e) => setName(e.target.value)} aria-label="Slip name" />
+        <input className="input flex-1" placeholder={t("Name this slip")} value={name} onChange={(e) => setName(e.target.value)} aria-label={t("Slip name")} />
         <button className="btn" type="submit">
-          Save
+          {t("Save")}
         </button>
       </form>
     </aside>

@@ -86,7 +86,7 @@ describe("Backtest: past rounds and accuracy", () => {
     expect(Object.keys(loadRounds())).toEqual(["MID13-past-2026-10-04"]);
     expect(screen.getByRole("button", { name: "My rounds (1)" })).toHaveAttribute("aria-pressed", "true");
     const acc = screen.getByRole("region", { name: "Prediction accuracy" });
-    expect(within(acc).getByText(/13/, { selector: "span.num" })).toBeInTheDocument();
+    expect(within(acc).getByText(/13 settled legs across 1 round/)).toBeInTheDocument();
     expect(within(acc).getByText("Market prices only").closest("tr")).toHaveTextContent("38.5%");
     expect(acc).toHaveTextContent("no real form data, so the model equals market prices");
   });

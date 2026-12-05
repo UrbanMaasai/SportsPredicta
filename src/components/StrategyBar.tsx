@@ -4,6 +4,7 @@ import type { JackpotRules } from "../domain/jackpot";
 import { STRATEGIES } from "../domain/strategies";
 import { Segmented } from "./ui/Segmented";
 import type { ModalId } from "../hooks/useModals";
+import { useT } from "../i18n";
 
 export function StrategyBar({
   rules,
@@ -35,19 +36,20 @@ export function StrategyBar({
   }, [strategy]);
   useEffect(() => setD(doubles), [doubles]);
   const lines = 2 ** d;
+  const t = useT();
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
         <Segmented
-          label="Strategy"
+          label={t("Strategy")}
           value={s}
           onChange={setS}
-          options={(Object.keys(STRATEGIES) as StrategyId[]).map((k) => ({ value: k, label: STRATEGIES[k].label }))}
+          options={(Object.keys(STRATEGIES) as StrategyId[]).map((k) => ({ value: k, label: t(STRATEGIES[k].label) }))}
         />
         {/* Doubles, Generate and undo/redo stay on one row, even on a phone. */}
         <div className="flex items-center gap-2">
         <label className="flex items-center gap-2 text-sm text-ink-2">
-          Doubles
+          {t("Doubles")}
           <input
             type="number"
             className="input num w-14"
@@ -57,34 +59,34 @@ export function StrategyBar({
             onChange={(e) => setD(Math.max(0, Math.min(rules.maxDoubles, Number(e.target.value) || 0)))}
           />
           <span className="meta num hidden whitespace-nowrap sm:inline">
-            {lines} line{lines === 1 ? "" : "s"}
+            {t(lines === 1 ? "{n} line" : "{n} lines", { n: lines })}
           </span>
         </label>
         <button className="btn btn-primary" onClick={() => onApply(s, d)}>
-          Generate
+          {t("Generate")}
         </button>
         <span className="flex">
-          <button className="btn btn-ghost px-2" onClick={onUndo} disabled={!canUndo} title="Undo (Ctrl/⌘+Z)" aria-label="Undo">
+          <button className="btn btn-ghost px-2" onClick={onUndo} disabled={!canUndo} title={t("Undo (Ctrl/⌘+Z)")} aria-label={t("Undo")}>
             ↶
           </button>
-          <button className="btn btn-ghost px-2" onClick={onRedo} disabled={!canRedo} title="Redo (Ctrl/⌘+Shift+Z)" aria-label="Redo">
+          <button className="btn btn-ghost px-2" onClick={onRedo} disabled={!canRedo} title={t("Redo (Ctrl/⌘+Shift+Z)")} aria-label={t("Redo")}>
             ↷
           </button>
         </span>
         </div>
-        <span className="meta hidden lg:inline">{STRATEGIES[s].blurb}</span>
+        <span className="meta hidden lg:inline">{t(STRATEGIES[s].blurb)}</span>
       </div>
       {/* One swipeable row of tools on phones; wraps normally on wider screens. */}
       <div className="-mx-1 flex max-w-full items-center gap-1 overflow-x-auto px-1 sm:flex-wrap [&>button]:shrink-0">
-        <button className="btn btn-ghost" onClick={() => onTool("budget")}>Budget</button>
-        <button className="btn btn-ghost" onClick={() => onTool("hedge")}>Hedge</button>
-        <button className="btn btn-ghost" onClick={() => onTool("portfolio")}>Portfolio</button>
-        <button className="btn btn-ghost" onClick={() => onTool("simulate")}>Simulate</button>
-        <button className="btn btn-ghost" onClick={() => onTool("backtest")}>Backtest</button>
-        <button className="btn btn-ghost" onClick={() => onTool("drift")}>Odds drift</button>
-        <button className="btn btn-ghost" onClick={() => onTool("results")}>Results</button>
-        <button className="btn btn-ghost" onClick={() => onTool("bankroll")}>Bankroll</button>
-        <button className="btn btn-ghost" onClick={() => onTool("reminders")}>Reminders</button>
+        <button className="btn btn-ghost" onClick={() => onTool("budget")}>{t("Budget")}</button>
+        <button className="btn btn-ghost" onClick={() => onTool("hedge")}>{t("Hedge")}</button>
+        <button className="btn btn-ghost" onClick={() => onTool("portfolio")}>{t("Portfolio")}</button>
+        <button className="btn btn-ghost" onClick={() => onTool("simulate")}>{t("Simulate")}</button>
+        <button className="btn btn-ghost" onClick={() => onTool("backtest")}>{t("Backtest")}</button>
+        <button className="btn btn-ghost" onClick={() => onTool("drift")}>{t("Odds drift")}</button>
+        <button className="btn btn-ghost" onClick={() => onTool("results")}>{t("Results")}</button>
+        <button className="btn btn-ghost" onClick={() => onTool("bankroll")}>{t("Bankroll")}</button>
+        <button className="btn btn-ghost" onClick={() => onTool("reminders")}>{t("Reminders")}</button>
       </div>
     </div>
   );

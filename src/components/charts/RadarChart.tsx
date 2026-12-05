@@ -1,4 +1,5 @@
 import { C, useD3 } from "./useD3";
+import { translate, useLang } from "../../i18n";
 
 export interface RadarAxis {
   label: string;
@@ -8,6 +9,7 @@ export interface RadarAxis {
 
 /** Tactical radar comparing two sides on normalised axes. */
 export function RadarChart({ axes, size = 240 }: { axes: RadarAxis[]; size?: number }) {
+  const lang = useLang();
   const ref = useD3(
     (svg) => {
       const r = size / 2 - 34;
@@ -28,7 +30,7 @@ export function RadarChart({ axes, size = 240 }: { axes: RadarAxis[]; size?: num
           .attr("dominant-baseline", "middle")
           .attr("font-size", 10)
           .attr("fill", C.ink2)
-          .text(a.label);
+          .text(translate(a.label, undefined, lang));
       });
       const poly = (key: "home" | "away", color: string) =>
         g
@@ -41,7 +43,7 @@ export function RadarChart({ axes, size = 240 }: { axes: RadarAxis[]; size?: num
       poly("home", C.home);
       poly("away", C.away);
     },
-    [JSON.stringify(axes), size],
+    [JSON.stringify(axes), size, lang],
   );
-  return <svg ref={ref} viewBox={`0 0 ${size} ${size}`} width={size} className="h-auto max-w-full" role="img" aria-label="Tactical radar" />;
+  return <svg ref={ref} viewBox={`0 0 ${size} ${size}`} width={size} className="h-auto max-w-full" role="img" aria-label={translate("Tactical radar", undefined, lang)} />;
 }

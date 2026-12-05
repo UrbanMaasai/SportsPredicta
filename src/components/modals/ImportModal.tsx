@@ -6,6 +6,7 @@ import { upcomingOnly, upcomingSlots, weekKey } from "../../domain/fixtures";
 import { api, readFileAsDataUrl } from "../../lib/api";
 import { Modal } from "../ui/Modal";
 import { Segmented } from "../ui/Segmented";
+import { getLang, plural, translate, translateMessage, useT } from "../../i18n";
 
 type Tab = "live" | "ocr" | "text";
 type Source = "live" | "ocr" | "text";
@@ -36,9 +37,13 @@ export function buildCoupon(kind: JackpotKind, raw: RawFixture[], source: Source
   };
 }
 
-const fmtKickoff = (iso?: string) => (iso ? new Date(iso).toLocaleString("en-KE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "time not shown");
+const fmtKickoff = (iso?: string) =>
+  iso
+    ? new Date(iso).toLocaleString(getLang() === "sw" ? "sw-KE" : "en-KE", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+    : translate("time not shown");
 
 export function ImportModal({ open, onClose, kind, onLoad }: { open: boolean; onClose: () => void; kind: JackpotKind; onLoad: (c: Coupon) => void }) {
+  const t = useT();
   const rules = RULES[kind];
   const [tab, setTab] = useState<Tab>("live");
   const [busy, setBusy] = useState<string | null>(null);
@@ -57,7 +62,7 @@ export function ImportModal({ open, onClose, kind, onLoad }: { open: boolean; on
     try {
       await fn();
     } catch (e) {
-      setError((e as Error).message);
+      setError(translateMessage((e as Error).message));
     } finally {
       setBusy(null);
     }
@@ -73,26 +78,28 @@ export function ImportModal({ open, onClose, kind, onLoad }: { open: boolean; on
     const repeats = rowsRead - added;
     setNote(
       rowsRead === 0
-        ? `${what}: no matches found.`
-        : `${what}: ${rowsRead} match${rowsRead === 1 ? "" : "es"} read, ${added} new${repeats ? `, ${repeats} already listed` : ""}.`,
+        ? translate("{what}: no matches found.", { what })
+        : repeats
+          ? translate("{what}: {read} read, {added} new, {repeats} already listed.", { what, read: plural(rowsRead, "{n} match", "{n} matches"), added, repeats })
+          : translate("{what}: {read} read, {added} new.", { what, read: plural(rowsRead, "{n} match", "{n} matches"), added }),
     );
   };
 
   const missingOdds = raw.map((f, i) => (f.odds ? -1 : i)).filter((i) => i >= 0);
   const built = raw.length ? buildCoupon(kind, raw, source) : null;
   const count = built ? (built.coupon ? rules.legs : raw.length - built.dropped) : 0;
-  const busyText = busy ? `${busy}…` : null;
+  const busyText = busy ? `${translateMessage(busy)}…` : null;
 
   return (
     <Modal
       open={open}
       onClose={onClose}
       width="max-w-4xl"
-      title={`Load ${rules.name} fixtures`}
-      subtitle="Search, screenshots and pasted text all add to one list — combine them until all fixtures are in. Past fixtures are left out."
+      title={t("Load {name} fixtures", { name: rules.name })}
+      subtitle={t("Search, screenshots and pasted text all add to one list — combine them until all fixtures are in. Past fixtures are left out.")}
       footer={
         <>
-          <button className="btn" onClick={onClose}>Cancel</button>
+          <button className="btn" onClick={onClose}>{t("Cancel")}</button>
           <button
             className="btn btn-primary"
             disabled={!built?.coupon || Boolean(busy)}
@@ -103,22 +110,22 @@ export function ImportModal({ open, onClose, kind, onLoad }: { open: boolean; on
               }
             }}
           >
-            Load {rules.legs} fixtures
+            {t("Load {n} fixtures", { n: rules.legs })}
           </button>
         </>
       }
     >
       <Segmented
-        label="Import source"
+        label={t("Import source")}
         value={tab}
-        onChange={(t) => {
-          setTab(t);
+        onChange={(v) => {
+          setTab(v);
           setError(null);
         }}
         options={[
-          { value: "live", label: "Live search" },
-          { value: "ocr", label: "Screenshots" },
-          { value: "text", label: "Paste text" },
+          { value: "live", label: t("Live search") },
+          { value: "ocr", label: t("Screenshots") },
+          { value: "text", label: t("Paste text") },
         ]}
       />
 
@@ -126,8 +133,7 @@ export function ImportModal({ open, onClose, kind, onLoad }: { open: boolean; on
         {tab === "live" && (
           <div className="space-y-2">
             <p className="text-sm text-ink-2">
-              Searches the web (SportPesa first) for the current upcoming {rules.name} coupon. Search results can lag behind SportPesa — if it comes back
-              short or stale, add screenshots of the coupon from the SportPesa app.
+              {t("Searches the web (SportPesa first) for the current upcoming {name} coupon. Search results can lag behind SportPesa — if it comes back short or stale, add screenshots of the coupon from the SportPesa app.", { name: rules.name })}
             </p>
             <div className="flex gap-2">
               <button
@@ -136,27 +142,27 @@ export function ImportModal({ open, onClose, kind, onLoad }: { open: boolean; on
                 onClick={() =>
                   run("Searching", async () => {
                     const r = await api.live(kind);
-                    add(r.fixtures, "live", "Live search");
+                    add(r.fixtures, "live", translate("Live search"));
                     setSources(safeSources(r.sources));
                   })
                 }
               >
-                {busy === "Searching" ? busyText : "Search live coupon"}
+                {busy === "Searching" ? busyText : t("Search live coupon")}
               </button>
               {sources.length > 0 && (
                 <button
                   className="btn"
                   disabled={Boolean(busy)}
-                  title="Results are reused for 10 minutes; this forces a new search"
+                  title={t("Results are reused for 10 minutes; this forces a new search")}
                   onClick={() =>
                     run("Searching", async () => {
                       const r = await api.live(kind, true);
-                      add(r.fixtures, "live", "Fresh search");
+                      add(r.fixtures, "live", translate("Fresh search"));
                       setSources(safeSources(r.sources));
                     })
                   }
                 >
-                  Search again
+                  {t("Search again")}
                 </button>
               )}
             </div>
@@ -165,18 +171,17 @@ export function ImportModal({ open, onClose, kind, onLoad }: { open: boolean; on
         {tab === "ocr" && (
           <div className="space-y-2">
             <p className="text-sm text-ink-2">
-              A phone screen shows only part of a {rules.legs}-match coupon. Take screenshots while scrolling down the coupon and add them all — you can
-              pick several at once or add more later. Repeats are merged.
+              {t("A phone screen shows only part of a {n}-match coupon. Take screenshots while scrolling down the coupon and add them all — you can pick several at once or add more later. Repeats are merged.", { n: rules.legs })}
             </p>
             <label className="btn btn-primary cursor-pointer" aria-disabled={Boolean(busy)}>
-              {busy?.startsWith("Reading") ? busyText : raw.length && source === "ocr" ? "Add more screenshots" : "Choose screenshots"}
+              {busy?.startsWith("Reading") ? busyText : t(raw.length && source === "ocr" ? "Add more screenshots" : "Choose screenshots")}
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
                 multiple
                 className="sr-only"
                 disabled={Boolean(busy)}
-                aria-label="Coupon screenshots"
+                aria-label={t("Coupon screenshots")}
                 onChange={(e) => {
                   const files = [...(e.target.files ?? [])];
                   e.target.value = ""; // allow re-adding the same file
@@ -192,7 +197,7 @@ export function ImportModal({ open, onClose, kind, onLoad }: { open: boolean; on
                       rows += r.fixtures.length;
                       all = mergeRaw(all, r.fixtures);
                     }
-                    add(all, "ocr", files.length === 1 ? "Screenshot" : `${files.length} screenshots (${perFile.join(" + ")} rows)`, rows);
+                    add(all, "ocr", files.length === 1 ? translate("Screenshot") : translate("{n} screenshots ({rows} rows)", { n: files.length, rows: perFile.join(" + ") }), rows);
                   });
                 }}
               />
@@ -203,10 +208,10 @@ export function ImportModal({ open, onClose, kind, onLoad }: { open: boolean; on
           <div className="space-y-2">
             <textarea
               className="input num h-40 w-full py-2 text-[13px]"
-              placeholder={"1. Arsenal vs Chelsea 08/11 17:00 1.85 3.40 4.20\n2. Inter - Roma 08/11 19:00\n(odds are optional)"}
+              placeholder={`1. Arsenal vs Chelsea 08/11 17:00 1.85 3.40 4.20\n2. Inter - Roma 08/11 19:00\n(${t("odds are optional")})`}
               value={text}
               onChange={(e) => setText(e.target.value)}
-              aria-label="Coupon text"
+              aria-label={t("Coupon text")}
             />
             <div className="flex gap-2">
               <button
@@ -215,11 +220,11 @@ export function ImportModal({ open, onClose, kind, onLoad }: { open: boolean; on
                 onClick={() => {
                   setError(null);
                   const r = parseCouponText(text);
-                  if (r.length === 0) setError("No fixtures recognised. Each line needs two teams (\"A vs B\"), plus a leg number, date or odds. Try AI parse.");
-                  else add(r, "text", "Pasted text");
+                  if (r.length === 0) setError(t("No fixtures recognised. Each line needs two teams (\"A vs B\"), plus a leg number, date or odds. Try AI parse."));
+                  else add(r, "text", translate("Pasted text"));
                 }}
               >
-                Parse
+                {t("Parse")}
               </button>
               <button
                 className="btn"
@@ -227,11 +232,11 @@ export function ImportModal({ open, onClose, kind, onLoad }: { open: boolean; on
                 onClick={() =>
                   run("Parsing", async () => {
                     const r = await api.parse(text);
-                    add(r.fixtures, "text", r.engine === "gemini" ? "AI parse" : "Parse");
+                    add(r.fixtures, "text", translate(r.engine === "gemini" ? "AI parse" : "Parse"));
                   })
                 }
               >
-                {busy === "Parsing" ? busyText : "AI parse"}
+                {busy === "Parsing" ? busyText : t("AI parse")}
               </button>
             </div>
           </div>
@@ -247,29 +252,30 @@ export function ImportModal({ open, onClose, kind, onLoad }: { open: boolean; on
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm">
               <span className={`num font-semibold ${built?.coupon ? "text-good" : "text-warn"}`}>
-                {count} of {rules.legs}
+                {t("{n} of {total}", { n: count, total: rules.legs })}
               </span>{" "}
-              fixtures ready
-              {built?.dropped ? <span className="meta"> · {built.dropped} already kicked off (left out)</span> : null}
-              {raw.length - (built?.dropped ?? 0) > rules.legs && <span className="meta"> · only the first {rules.legs} are used — remove extras</span>}
+              {t("fixtures ready")}
+              {built?.dropped ? <span className="meta"> · {t("{n} already kicked off (left out)", { n: built.dropped })}</span> : null}
+              {raw.length - (built?.dropped ?? 0) > rules.legs && <span className="meta"> · {t("only the first {n} are used — remove extras", { n: rules.legs })}</span>}
             </p>
             <button className="btn btn-ghost h-7 text-xs" onClick={() => (setRaw([]), setNote(null), setSources([]))}>
-              Clear list
+              {t("Clear list")}
             </button>
           </div>
 
           {!built?.coupon && (
             <p className="mb-2 text-sm text-ink-2">
-              {rules.legs - count} more needed. {tab === "ocr" ? "Add a screenshot of the rest of the coupon" : "Add screenshots of the coupon"}, search again, or paste the
-              missing matches.
+              {t(tab === "ocr"
+                ? "{n} more needed. Add a screenshot of the rest of the coupon, search again, or paste the missing matches."
+                : "{n} more needed. Add screenshots of the coupon, search again, or paste the missing matches.", { n: rules.legs - count })}
             </p>
           )}
 
           {missingOdds.length > 0 && (
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-md bg-warn-soft px-3 py-2 text-sm">
               <span>
-                <span className="num font-semibold">{missingOdds.length}</span> fixture{missingOdds.length === 1 ? " has" : "s have"} no odds — SportPesa's
-                jackpot coupon usually doesn't show them. Strategies need odds; without them those legs are treated as evenly matched.
+                {plural(missingOdds.length, "{n} fixture has no odds", "{n} fixtures have no odds")}{" "}
+                {t("— SportPesa's jackpot coupon usually doesn't show them. Strategies need odds; without them those legs are treated as evenly matched.")}
               </span>
               <button
                 className="btn h-7"
@@ -280,12 +286,12 @@ export function ImportModal({ open, onClose, kind, onLoad }: { open: boolean; on
                     const r = await api.odds(targets.map((i) => ({ home: raw[i].home, away: raw[i].away, kickoff: raw[i].kickoff ?? new Date().toISOString() })));
                     const { raw: next, filled } = applyLookedUpOdds(raw, targets, r);
                     setRaw(next);
-                    setNote(filled ? `Found market odds for ${filled} of ${targets.length} fixtures.` : "No market odds found yet — try again closer to kickoff.");
+                    setNote(filled ? translate("Found market odds for {n} of {total} fixtures.", { n: filled, total: targets.length }) : translate("No market odds found yet — try again closer to kickoff."));
                     if (r.sources?.length) setSources(safeSources(r.sources));
                   })
                 }
               >
-                {busy === "Finding odds" ? busyText : "Find market odds"}
+                {busy === "Finding odds" ? busyText : t("Find market odds")}
               </button>
             </div>
           )}
@@ -305,15 +311,15 @@ export function ImportModal({ open, onClose, kind, onLoad }: { open: boolean; on
                       {f.odds ? (
                         `${f.odds.home.toFixed(2)} · ${f.odds.draw.toFixed(2)} · ${f.odds.away.toFixed(2)}`
                       ) : (
-                        <span className="text-warn">no odds</span>
+                        <span className="text-warn">{t("no odds")}</span>
                       )}
                     </td>
                     <td className="w-8 px-2 text-right">
                       <button
                         className="text-ink-3 hover:text-bad"
                         onClick={() => setRaw(raw.filter((_, j) => j !== i))}
-                        aria-label={`Remove ${f.home} v ${f.away}`}
-                        title="Remove this row"
+                        aria-label={t("Remove {home} v {away}", { home: f.home, away: f.away })}
+                        title={t("Remove this row")}
                       >
                         ✕
                       </button>
@@ -325,7 +331,7 @@ export function ImportModal({ open, onClose, kind, onLoad }: { open: boolean; on
           </div>
           {sources.length > 0 && (
             <p className="meta mt-2">
-              Sources:{" "}
+              {t("Sources:")}{" "}
               {sources.slice(0, 4).map((s, i) => (
                 <span key={s.uri} className={i ? "sep" : undefined}>
                   <a className="underline" href={s.uri} target="_blank" rel="noreferrer">

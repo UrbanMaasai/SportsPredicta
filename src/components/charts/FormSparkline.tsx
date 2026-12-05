@@ -1,3 +1,4 @@
+import { translate } from "../../i18n";
 import * as d3 from "d3";
 import type { FormResult } from "../../domain/types";
 import { C, useD3 } from "./useD3";
@@ -22,5 +23,5 @@ export function FormSparkline({ form, width = 56, height = 18 }: { form: FormRes
     },
     [form.join(""), width, height],
   );
-  return <svg ref={ref} width={width} height={height} role="img" aria-label={`Form trajectory ${form.join("")}`} />;
+  return <svg ref={ref} width={width} height={height} role="img" aria-label={translate("Form trajectory {form}", { form: form.join("") })} />;
 }

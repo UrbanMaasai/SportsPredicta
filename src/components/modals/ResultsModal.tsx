@@ -7,6 +7,7 @@ import { kes } from "../../lib/api";
 import { fetchRoundResults } from "../../lib/automation";
 import { loadRounds, saveRoundResults, type StoredRound } from "../../lib/storage";
 import { Modal } from "../ui/Modal";
+import { plural, translate, translateMessage, useT } from "../../i18n";
 
 const OUTS: Outcome[] = ["1", "X", "2"];
 
@@ -37,6 +38,7 @@ export function ResultsModal({
   /** Clock for deciding which fixtures have kicked off (injectable for tests). */
   now?: number;
 }) {
+  const tr = useT();
   const rules = RULES[kind];
   const [rounds, setRounds] = useState<Record<string, StoredRound>>(() => loadRounds());
   const options = useMemo(
@@ -72,13 +74,20 @@ export function ResultsModal({
       setFetchNote({
         text:
           n + p === 0
-            ? "No new full-time results or payouts found yet."
-            : `Filled ${n} result${n === 1 ? "" : "s"}${p ? ` and ${p} payout${p === 1 ? "" : "s"}` : ""}. Check them against the official SportPesa results before relying on them.`,
+            ? translate("No new full-time results or payouts found yet.")
+            : `${
+                p
+                  ? translate("Filled {results} and {payouts}.", {
+                      results: plural(n, "{n} result", "{n} results"),
+                      payouts: plural(p, "{n} payout", "{n} payouts"),
+                    })
+                  : translate("Filled {results}.", { results: plural(n, "{n} result", "{n} results") })
+              } ${translate("Check them against the official SportPesa results before relying on them.")}`,
         tone: n + p === 0 ? "warn" : "ok",
         sources: got.sources,
       });
     } catch (e) {
-      setFetchNote({ text: (e as Error).message, tone: "bad" });
+      setFetchNote({ text: translateMessage((e as Error).message), tone: "bad" });
     } finally {
       setFetching(false);
     }
@@ -94,7 +103,7 @@ export function ResultsModal({
     const list: GradedRow[] = slips
       .filter((s) => s.couponId === round.coupon.id)
       .map((s) => ({ key: s.id, name: s.name, selections: s.selections }));
-    if (round.coupon.id === current.id) list.unshift({ key: "current", name: "Current slip", selections: currentSelections });
+    if (round.coupon.id === current.id) list.unshift({ key: "current", name: translate("Current slip"), selections: currentSelections });
     return list;
   }, [round, slips, current.id, currentSelections]);
 
@@ -105,27 +114,27 @@ export function ResultsModal({
       open={open}
       onClose={onClose}
       width="max-w-5xl"
-      title="Results & settlement"
-      subtitle="Enter the official full-time results to grade your slips. Settled rounds feed the backtester."
+      title={tr("Results & settlement")}
+      subtitle={tr("Enter the official full-time results to grade your slips. Settled rounds feed the backtester.")}
     >
       {options.length === 0 || !round ? (
         <p className="text-sm text-ink-2">
-          No real {rules.name} coupons yet. Load one with <span className="font-medium">Import</span> (or open a shared slip link) and it will be kept here so you can settle it after the matches.
+          {tr("No real {name} coupons yet. Load one with Import (or open a shared slip link) and it will be kept here so you can settle it after the matches.", { name: rules.name })}
         </p>
       ) : (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-3">
-            <select className="input min-w-64" value={round.coupon.id} onChange={(e) => setCouponId(e.target.value)} aria-label="Coupon">
+            <select className="input min-w-64" value={round.coupon.id} onChange={(e) => setCouponId(e.target.value)} aria-label={tr("Coupon")}>
               {options.map((r) => (
                 <option key={r.coupon.id} value={r.coupon.id}>
                   {r.coupon.title}
-                  {r.coupon.id === current.id ? " (current)" : ""}
-                  {isSettled(r.coupon, r.results) ? " · settled" : ""}
+                  {r.coupon.id === current.id ? ` (${tr("current")})` : ""}
+                  {isSettled(r.coupon, r.results) ? ` · ${tr("settled")}` : ""}
                 </option>
               ))}
             </select>
             <p className="meta">
-              <span className="num">{Object.keys(round.results).length}</span>/<span className="num">{round.coupon.fixtures.length}</span> results entered
+              {tr("{n}/{total} results entered", { n: Object.keys(round.results).length, total: round.coupon.fixtures.length })}
             </p>
           </div>
 
@@ -134,20 +143,20 @@ export function ResultsModal({
               <thead>
                 <tr>
                   <th>#</th>
-                  <th>Fixture</th>
-                  <th className="text-right">Result</th>
+                  <th>{tr("Fixture")}</th>
+                  <th className="text-right">{tr("Result")}</th>
                 </tr>
               </thead>
               <tbody>
                 {round.coupon.fixtures.map((f) => (
-                  <tr key={f.id} title={started(f) ? undefined : "Not kicked off yet"}>
+                  <tr key={f.id} title={started(f) ? undefined : tr("Not kicked off yet")}>
                     <td className="num text-ink-3">{f.leg}</td>
                     <td>
                       {f.home} <span className="text-ink-3">v</span> {f.away}
-                      {!started(f) && <span className="meta ml-2">not started</span>}
+                      {!started(f) && <span className="meta ml-2">{tr("not started")}</span>}
                     </td>
                     <td className="text-right">
-                      <div className="seg" role="group" aria-label={`Result for leg ${f.leg}`}>
+                      <div className="seg" role="group" aria-label={tr("Result for leg {n}", { n: f.leg })}>
                         {OUTS.map((o) => (
                           <button
                             key={o}
@@ -177,16 +186,16 @@ export function ResultsModal({
                   className="btn btn-primary w-full"
                   disabled={fetching || !round.coupon.fixtures.some((f) => started(f) && !round.results[f.id])}
                   onClick={fetchResults}
-                  title="Search for full-time scores and published payouts (needs the server's Gemini key)"
+                  title={tr("Search for full-time scores and published payouts (needs the server's Gemini key)")}
                 >
-                  {fetching ? "Searching…" : "Fetch results"}
+                  {tr(fetching ? "Searching…" : "Fetch results")}
                 </button>
                 {fetchNote && (
                   <p className={`mt-2 text-sm ${fetchNote.tone === "ok" ? "text-good" : fetchNote.tone === "warn" ? "text-warn" : "text-bad"}`} role="status">
                     {fetchNote.text}
                     {fetchNote.sources && fetchNote.sources.length > 0 && (
                       <span className="meta block">
-                        Sources:{" "}
+                        {tr("Sources:")}{" "}
                         {fetchNote.sources.slice(0, 3).map((x, i) => (
                           <span key={x.uri} className={i ? "sep" : undefined}>
                             <a className="underline" href={x.uri} target="_blank" rel="noreferrer">
@@ -201,12 +210,12 @@ export function ResultsModal({
               </div>
               <div>
                 <label className="meta mb-1 block" htmlFor="results-paste">
-                  Paste results
+                  {tr("Paste results")}
                 </label>
                 <textarea
                   id="results-paste"
                   className="input num h-28 w-full py-2 text-[13px]"
-                  placeholder={"1X21X21X21X21X21X\n— or —\nArsenal 2-1 Chelsea\nInter 0-0 Roma"}
+                  placeholder={`1X21X21X21X21X21X\n— ${tr("or")} —\nArsenal 2-1 Chelsea\nInter 0-0 Roma`}
                   value={paste}
                   onChange={(e) => setPaste(e.target.value)}
                 />
@@ -224,23 +233,23 @@ export function ResultsModal({
                     setNotStarted(Object.keys(parsed.results).length - Object.keys(playable).length);
                   }}
                 >
-                  Apply
+                  {tr("Apply")}
                 </button>
                 {notStarted > 0 && (
                   <p className="mt-2 text-sm text-warn">
-                    Skipped {notStarted} result{notStarted === 1 ? "" : "s"} for fixtures that haven’t kicked off yet.
+                    {plural(notStarted, "Skipped {n} result for fixtures that haven’t kicked off yet.", "Skipped {n} results for fixtures that haven’t kicked off yet.")}
                   </p>
                 )}
                 {unmatched.length > 0 && (
                   <p className="mt-2 text-sm text-warn">
-                    Couldn’t match: {unmatched.slice(0, 3).join(" · ")}
-                    {unmatched.length > 3 ? ` +${unmatched.length - 3} more` : ""}
+                    {tr("Couldn’t match: {list}", { list: unmatched.slice(0, 3).join(" · ") })}
+                    {unmatched.length > 3 ? ` ${tr("+{n} more", { n: unmatched.length - 3 })}` : ""}
                   </p>
                 )}
               </div>
 
               <div>
-                <p className="meta mb-1">Prize per winning line (for backtest ROI)</p>
+                <p className="meta mb-1">{tr("Prize per winning line (for backtest ROI)")}</p>
                 <div className="space-y-1.5">
                   {tiers.map((t) => (
                     <label key={t} className="flex items-center justify-between gap-2 text-sm">
@@ -254,7 +263,7 @@ export function ResultsModal({
                         value={round.payouts[t] ?? ""}
                         placeholder="KES"
                         onChange={(e) => update(round.results, { ...round.payouts, [t]: Math.max(0, Number(e.target.value) || 0) })}
-                        aria-label={`Prize per line for ${t} correct`}
+                        aria-label={tr("Prize per line for {n} correct", { n: t })}
                       />
                     </label>
                   ))}
@@ -264,22 +273,22 @@ export function ResultsModal({
           </div>
 
           <section>
-            <h3 className="mb-2 text-sm font-semibold">Slips on this coupon</h3>
+            <h3 className="mb-2 text-sm font-semibold">{tr("Slips on this coupon")}</h3>
             {rows.length === 0 ? (
-              <p className="text-sm text-ink-3">No saved slips for this coupon.</p>
+              <p className="text-sm text-ink-3">{tr("No saved slips for this coupon.")}</p>
             ) : (
               <div className="min-w-0 max-w-full overflow-x-auto"><table className="sports-grid">
                 <thead>
                   <tr>
-                    <th>Slip</th>
-                    <th className="text-right">Correct</th>
-                    <th className="text-right">Best tier</th>
+                    <th>{tr("Slip")}</th>
+                    <th className="text-right">{tr("Correct")}</th>
+                    <th className="text-right">{tr("Best tier")}</th>
                     {tiers.map((t) => (
                       <th key={t} className="text-right">
-                        Lines ≥{t}
+                        {tr("Lines ≥{n}", { n: t })}
                       </th>
                     ))}
-                    <th className="text-right">Won</th>
+                    <th className="text-right">{tr("Won")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -294,7 +303,7 @@ export function ResultsModal({
                           {g.correct}/{g.decided}
                         </td>
                         <td className={`num text-right ${g.tierHit ? "text-good" : "text-ink-3"}`}>
-                          {g.tierHit ? `${g.tierHit}/${rules.legs}` : settled ? "None" : g.missed.length > rules.legs - Math.min(...tiers) ? "Busted" : "Alive"}
+                          {g.tierHit ? `${g.tierHit}/${rules.legs}` : tr(settled ? "None" : g.missed.length > rules.legs - Math.min(...tiers) ? "Busted" : "Alive")}
                         </td>
                         {tiers.map((t) => (
                           <td key={t} className="num text-right">
@@ -309,11 +318,11 @@ export function ResultsModal({
               </table></div>
             )}
             <p className="meta mt-2">
-              Correct counts the best line. Lines ≥ tier counts every combination line reaching that tier once all results are in.
+              {tr("Correct counts the best line. Lines ≥ tier counts every combination line reaching that tier once all results are in.")}
               {isSettled(round.coupon, round.results) && (
                 <>
                   <span className="sep" />
-                  Settled — this round now appears under “My rounds” in Backtest.
+                  {tr("Settled — this round now appears under “My rounds” in Backtest.")}
                 </>
               )}
             </p>

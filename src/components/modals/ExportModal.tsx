@@ -8,6 +8,7 @@ import { shareUrl } from "../../domain/share";
 import { copyText, download, kes } from "../../lib/api";
 import { Modal } from "../ui/Modal";
 import { Segmented } from "../ui/Segmented";
+import { translateMessage, useT } from "../../i18n";
 
 type Tab = "sms" | "telegram" | "json" | "csv" | "ticket" | "link";
 
@@ -46,6 +47,7 @@ export function ExportModal({
   rules: JackpotRules;
   slipName: string;
 }) {
+  const t = useT();
   const [tab, setTab] = useState<Tab>("sms");
   const [copied, setCopied] = useState<string | null>(null);
   const sms = formatSms(selections, coupon.fixtures, rules);
@@ -67,9 +69,9 @@ export function ExportModal({
   const block = (text: string) => <pre className="num max-h-80 overflow-auto rounded-md bg-sunken p-3 text-[12px] leading-relaxed whitespace-pre-wrap">{text}</pre>;
 
   return (
-    <Modal open={open} onClose={onClose} title="Export slip" subtitle={`${rules.name} · ${lines} lines · ${kes(lines * rules.stake)}`}>
+    <Modal open={open} onClose={onClose} title={t("Export slip")} subtitle={`${rules.name} · ${t("{n} lines", { n: lines })} · ${kes(lines * rules.stake)}`}>
       <Segmented
-        label="Export format"
+        label={t("Export format")}
         value={tab}
         onChange={setTab}
         options={[
@@ -77,8 +79,8 @@ export function ExportModal({
           { value: "telegram", label: "Telegram" },
           { value: "json", label: "JSON" },
           { value: "csv", label: "CSV" },
-          { value: "ticket", label: "Ticket" },
-          { value: "link", label: "Link" },
+          { value: "ticket", label: t("Ticket") },
+          { value: "link", label: t("Link") },
         ]}
       />
       <div className="mt-4 space-y-3">
@@ -86,18 +88,20 @@ export function ExportModal({
           (sms.ok ? (
             <>
               <p className="text-sm text-ink-2">
-                Send {sms.messages.length === 1 ? "this code" : `each of these ${sms.messages.length} codes`} to <span className="num font-semibold">{SMS_SHORTCODE}</span>.
-                {sms.messages.length > 1 && " SMS accepts one pick per leg, so every combination line is its own message."}
+                {sms.messages.length === 1
+                  ? t("Send this code to {code}.", { code: SMS_SHORTCODE })
+                  : t("Send each of these {n} codes to {code}.", { n: sms.messages.length, code: SMS_SHORTCODE })}
+                {sms.messages.length > 1 && ` ${t("SMS accepts one pick per leg, so every combination line is its own message.")}`}
               </p>
               {block(sms.messages.join("\n"))}
               <button className="btn btn-primary" onClick={() => copy("sms", sms.messages.join("\n"))}>
-                {copied === "sms" ? "Copied" : "Copy to clipboard"}
+                {t(copied === "sms" ? "Copied" : "Copy to clipboard")}
               </button>
             </>
           ) : (
             <ul className="space-y-1 text-sm text-bad" role="alert">
               {sms.errors.map((e) => (
-                <li key={e}>{e}</li>
+                <li key={e}>{translateMessage(e)}</li>
               ))}
             </ul>
           ))}
@@ -105,7 +109,7 @@ export function ExportModal({
           <>
             {block(telegram)}
             <button className="btn btn-primary" onClick={() => copy("tg", telegram)}>
-              {copied === "tg" ? "Copied" : "Copy for Telegram"}
+              {t(copied === "tg" ? "Copied" : "Copy for Telegram")}
             </button>
           </>
         )}
@@ -113,7 +117,7 @@ export function ExportModal({
           <>
             {block(json)}
             <button className="btn btn-primary" onClick={() => download(`${base}.json`, json, "application/json")}>
-              Download JSON
+              {t("Download JSON")}
             </button>
           </>
         )}
@@ -121,18 +125,18 @@ export function ExportModal({
           <>
             {block(csv)}
             <button className="btn btn-primary" onClick={() => download(`${base}.csv`, csv, "text/csv")}>
-              Download CSV
+              {t("Download CSV")}
             </button>
           </>
         )}
         {tab === "link" && (
           <>
             <p className="text-sm text-ink-2">
-              Anyone who opens this link gets this coupon and these picks loaded in their own browser. Nothing is uploaded — the slip travels inside the link.
+              {t("Anyone who opens this link gets this coupon and these picks loaded in their own browser. Nothing is uploaded — the slip travels inside the link.")}
             </p>
             {block(link)}
             <button className="btn btn-primary" onClick={() => copy("link", link)}>
-              {copied === "link" ? "Copied" : "Copy link"}
+              {t(copied === "link" ? "Copied" : "Copy link")}
             </button>
           </>
         )}
@@ -141,7 +145,7 @@ export function ExportModal({
             <div className="print-ticket flex justify-center rounded-md bg-sunken p-4" dangerouslySetInnerHTML={{ __html: svg }} />
             <div className="flex gap-2">
               <button className="btn btn-primary" onClick={() => window.print()}>
-                Print
+                {t("Print")}
               </button>
               <button
                 className="btn"
@@ -153,10 +157,10 @@ export function ExportModal({
                   a.click();
                 }}
               >
-                Save PNG
+                {t("Save PNG")}
               </button>
               <button className="btn" onClick={() => download(`${base}.svg`, svg, "image/svg+xml")}>
-                Save SVG
+                {t("Save SVG")}
               </button>
             </div>
           </>

@@ -1,3 +1,4 @@
+import { useT } from "../../i18n";
 import type { Fixture } from "../../domain/types";
 import { impliedProbabilities, overround, predictability } from "../../domain/odds";
 import { filterSlumps, formIsReal, momentum } from "../../domain/form";
@@ -21,29 +22,30 @@ export function InsightsView({ fixtures }: { fixtures: Fixture[] }) {
   const modelled = withForm.some((f) => f.formModelled);
   const noForm = fixtures.length - withForm.length;
 
+  const t = useT();
   return (
     <div className="grid gap-4 lg:grid-cols-3">
       <section className="panel lg:col-span-2">
-        <div className="panel-h">Predictability trend by leg</div>
+        <div className="panel-h">{t("Predictability trend by leg")}</div>
         <div className="p-4">
           <TrendLine
-            label="Predictability and draw probability by leg"
+            label={t("Predictability and draw probability by leg")}
             series={[
-              { name: "Predictability", color: C.accent, values: pred },
-              { name: "Draw %", color: C.draw, values: draw },
+              { name: t("Predictability"), color: C.accent, values: pred },
+              { name: t("Draw %"), color: C.draw, values: draw },
             ]}
             xFormat={(v) => (Number.isInteger(v) ? `L${v}` : "")}
             yFormat={(v) => `${Math.round(v)}`}
           />
           <p className="meta mt-2">
-            <span style={{ color: C.accent }}>■</span> Predictability (0–100)
+            <span style={{ color: C.accent }}>■</span> {t("Predictability (0–100)")}
             <span className="sep" />
-            <span style={{ color: C.draw }}>■</span> Margin-free draw probability %
+            <span style={{ color: C.draw }}>■</span> {t("Margin-free draw probability %")}
             {unpriced > 0 && (
               <>
                 <span className="sep" />
                 <span className="text-warn">
-                  {unpriced} leg{unpriced === 1 ? "" : "s"} without odds left out
+                  {t(unpriced === 1 ? "{n} leg without odds left out" : "{n} legs without odds left out", { n: unpriced })}
                 </span>
               </>
             )}
@@ -51,14 +53,14 @@ export function InsightsView({ fixtures }: { fixtures: Fixture[] }) {
         </div>
       </section>
       <section className="panel">
-        <div className="panel-h">Coupon profile</div>
+        <div className="panel-h">{t("Coupon profile")}</div>
         <dl className="divide-y divide-line text-sm">
           {[
-            ["Average predictability", priced.length ? avgPred.toFixed(1) : "—"],
-            ["Average bookmaker margin", priced.length ? `${(avgMargin * 100).toFixed(1)}%` : "—"],
-            ["Slump-warning matches", String(filterSlumps(fixtures).length)],
-            ["Draw-zone legs (2.90–3.20)", priced.length ? String(priced.filter((f) => f.odds.draw >= 2.9 && f.odds.draw <= 3.2).length) : "—"],
-            ...(unpriced ? [["Legs without odds", String(unpriced)]] : []),
+            [t("Average predictability"), priced.length ? avgPred.toFixed(1) : "—"],
+            [t("Average bookmaker margin"), priced.length ? `${(avgMargin * 100).toFixed(1)}%` : "—"],
+            [t("Slump-warning matches"), String(filterSlumps(fixtures).length)],
+            [t("Draw-zone legs (2.90–3.20)"), priced.length ? String(priced.filter((f) => f.odds.draw >= 2.9 && f.odds.draw <= 3.2).length) : "—"],
+            ...(unpriced ? [[t("Legs without odds"), String(unpriced)]] : []),
           ].map(([k, v]) => (
             <div key={k} className="flex justify-between px-4 py-2.5">
               <dt className="text-ink-2">{k}</dt>
@@ -67,7 +69,7 @@ export function InsightsView({ fixtures }: { fixtures: Fixture[] }) {
           ))}
         </dl>
         <div className="border-t border-line px-4 py-3">
-          <p className="meta mb-1.5">Leagues</p>
+          <p className="meta mb-1.5">{t("Leagues")}</p>
           <ul className="space-y-1 text-sm">
             {leagues.map(([l, n]) => (
               <li key={l} className="flex justify-between">
@@ -79,14 +81,14 @@ export function InsightsView({ fixtures }: { fixtures: Fixture[] }) {
         </div>
       </section>
       <section className="panel lg:col-span-3">
-        <div className="panel-h">Momentum differential (home − away)</div>
+        <div className="panel-h">{t("Momentum differential (home − away)")}</div>
         <div className="p-4">
           {mom.length === 0 ? (
-            <p className="text-sm text-ink-2">The source supplied no recent results for these teams, so there is no form to compare.</p>
+            <p className="text-sm text-ink-2">{t("The source supplied no recent results for these teams, so there is no form to compare.")}</p>
           ) : (
             <TrendLine
-              label="Momentum differential by leg"
-              series={[{ name: "Momentum", color: C.away, values: mom }]}
+              label={t("Momentum differential by leg")}
+              series={[{ name: t("Momentum"), color: C.away, values: mom }]}
               yDomain={[-100, 100]}
               xFormat={(v) => (Number.isInteger(v) ? `L${v}` : "")}
               yFormat={(v) => `${Math.round(v)}`}
@@ -94,18 +96,18 @@ export function InsightsView({ fixtures }: { fixtures: Fixture[] }) {
             />
           )}
           <p className="meta mt-2">
-            Positive favours the home side's recent form.
+            {t("Positive favours the home side's recent form.")}
             {modelled && (
               <>
                 <span className="sep" />
-                Sample coupon: form is illustrative, modelled from market strength.
+                {t("Sample coupon: form is illustrative, modelled from market strength.")}
               </>
             )}
             {noForm > 0 && mom.length > 0 && (
               <>
                 <span className="sep" />
                 <span className="text-warn">
-                  {noForm} leg{noForm === 1 ? "" : "s"} without form data left out
+                  {t(noForm === 1 ? "{n} leg without form data left out" : "{n} legs without form data left out", { n: noForm })}
                 </span>
               </>
             )}
