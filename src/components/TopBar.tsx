@@ -3,6 +3,38 @@ import type { View } from "../hooks/useJackpot";
 import type { AuthUser } from "../lib/firebase";
 import { Segmented } from "./ui/Segmented";
 import { LANGS, msg, setLang, useLang, useT } from "../i18n";
+import { setThemePref, useTheme, type ThemePref } from "../lib/theme";
+
+const THEME_NEXT: Record<ThemePref, ThemePref> = { system: "light", light: "dark", dark: "system" };
+const THEME_LABEL: Record<ThemePref, string> = {
+  system: msg("Appearance: automatic (follows your device)"),
+  light: msg("Appearance: light"),
+  dark: msg("Appearance: dark"),
+};
+
+/** Sun, moon, or half-filled circle for "follow the device". */
+function ThemeIcon({ pref }: { pref: ThemePref }) {
+  const common = { width: 16, height: 16, viewBox: "0 0 16 16", fill: "none", stroke: "currentColor", strokeWidth: 1.5, "aria-hidden": true } as const;
+  if (pref === "light")
+    return (
+      <svg {...common}>
+        <circle cx="8" cy="8" r="3" />
+        <path d="M8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3 3l1 1M12 12l1 1M3 13l1-1M12 4l1-1" strokeLinecap="round" />
+      </svg>
+    );
+  if (pref === "dark")
+    return (
+      <svg {...common}>
+        <path d="M13 9.5A5.5 5.5 0 1 1 6.5 3a4.5 4.5 0 0 0 6.5 6.5Z" strokeLinejoin="round" />
+      </svg>
+    );
+  return (
+    <svg {...common}>
+      <circle cx="8" cy="8" r="6" />
+      <path d="M8 2a6 6 0 0 1 0 12Z" fill="currentColor" />
+    </svg>
+  );
+}
 
 const VIEWS: { value: View; label: string }[] = [
   { value: "coupon", label: msg("Coupon") },
@@ -44,6 +76,7 @@ export function TopBar({
 }) {
   const t = useT();
   const lang = useLang();
+  const { pref } = useTheme();
   const views = VIEWS.map((v) => ({ ...v, label: t(v.label) }));
   const langSwitch = (
     <Segmented dark label={t("Language")} value={lang} onChange={setLang} options={LANGS.map((l) => ({ value: l.value, label: l.label }))} />
@@ -65,6 +98,14 @@ export function TopBar({
 
         {/* Zone 3: actions */}
         <div className="flex items-center justify-self-end gap-0.5 sm:gap-1">
+          <button
+            className={`${action} grid w-8 place-items-center !px-0`}
+            onClick={() => setThemePref(THEME_NEXT[pref])}
+            aria-label={t(THEME_LABEL[pref])}
+            title={t(THEME_LABEL[pref])}
+          >
+            <ThemeIcon pref={pref} />
+          </button>
           <button className={action} onClick={onImport}>
             {t("Import")}
           </button>

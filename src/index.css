@@ -16,6 +16,7 @@
   --color-bar-2: #1b2433;
   --color-accent: #0f766e;
   --color-accent-soft: #e3f3f1;
+  --color-accent-ink: #0f766e; /* accent used as text */
   --color-warn: #b45309;
   --color-warn-soft: #fdf3e2;
   --color-bad: #b91c1c;
@@ -23,8 +24,45 @@
   --color-good: #15803d;
 }
 
+/* Chart colours (read by the D3 charts through C in charts/useD3.ts). */
+:root {
+  --chart-accent: #0f766e;
+  --chart-accent-soft: #9fd6cf;
+  --chart-home: #0f766e;
+  --chart-draw: #7b8697;
+  --chart-away: #6d4bd1;
+}
+
+/* Dark theme: the same tokens, retuned so text keeps at least 4.5:1 contrast. The top bar is dark in both. */
+:root[data-theme="dark"] {
+  --color-canvas: #0a0f19;
+  --color-surface: #0f1623;
+  --color-sunken: #182030;
+  --color-line: #253044;
+  --color-line-strong: #364258;
+  --color-ink: #e6eaf0;
+  --color-ink-2: #b0b9c6;
+  --color-ink-3: #8f99a8;
+  --color-bar: #05080f;
+  --color-bar-2: #161e2c;
+  --color-accent: #0f7d72;
+  --color-accent-soft: #0d2624;
+  --color-accent-ink: #2bb3a5;
+  --color-warn: #f0a33c;
+  --color-warn-soft: #33250f;
+  --color-bad: #f2706b;
+  --color-bad-soft: #3a1818;
+  --color-good: #4cc27a;
+  --chart-accent: #2bb3a5;
+  --chart-accent-soft: #1e5a53;
+  --chart-home: #2bb3a5;
+  --chart-draw: #8f99a8;
+  --chart-away: #9b82f0;
+}
+
 @layer base {
   html { color-scheme: light; }
+  html[data-theme="dark"] { color-scheme: dark; }
   body {
     @apply bg-canvas text-ink font-sans antialiased;
     font-feature-settings: "cv11", "ss01";

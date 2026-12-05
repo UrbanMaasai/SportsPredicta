@@ -51,7 +51,7 @@ export function HedgeModal({
               {fixtures.map((f) => (
                 <li key={f.id} className="flex justify-between border-b border-line/60 py-0.5">
                   <span className="text-ink-3">{String(f.leg).padStart(2, "0")}</span>
-                  <span className={t.selections[f.id].length > 1 ? "font-semibold text-accent" : ""}>{t.selections[f.id].join("")}</span>
+                  <span className={t.selections[f.id].length > 1 ? "font-semibold text-accent-ink" : ""}>{t.selections[f.id].join("")}</span>
                 </li>
               ))}
             </ol>

@@ -101,6 +101,22 @@ describe("palette contrast (WCAG AA)", () => {
       expect(ratio(token(name), token(bg)), `${name} on ${bg}`).toBeGreaterThanOrEqual(4.5);
     }
   });
+
+  const dark = css.slice(css.indexOf(':root[data-theme="dark"]'));
+  const darkToken = (name: string) => dark.match(new RegExp(`--color-${name}:\\s*(#[0-9a-fA-F]{6})`))![1];
+
+  it.each(["ink", "ink-2", "ink-3", "accent-ink", "warn", "bad", "good"])("dark theme: %s text meets 4.5:1 on surface, canvas and sunken", (name) => {
+    for (const bg of ["surface", "canvas", "sunken"]) {
+      expect(ratio(darkToken(name), darkToken(bg)), `${name} on ${bg}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("white text on accent buttons and accent text on accent-soft meet 4.5:1 in both themes", () => {
+    expect(ratio("#ffffff", token("accent"))).toBeGreaterThanOrEqual(4.5);
+    expect(ratio("#ffffff", darkToken("accent"))).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(token("accent-ink"), token("accent-soft"))).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(darkToken("accent-ink"), darkToken("accent-soft"))).toBeGreaterThanOrEqual(4.5);
+  });
 });
 
 describe("countdowns", () => {

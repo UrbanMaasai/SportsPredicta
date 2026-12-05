@@ -9,6 +9,7 @@ import { sampleCoupon } from "../domain/fixtures";
 import { RULES, validateSlip } from "../domain/jackpot";
 import { couponHealth } from "../domain/health";
 import { formatSms } from "../domain/export";
+import { dueCloseReminders } from "../domain/automation";
 import type { Outcome } from "../domain/types";
 
 /** Every non-test source file under src/. */
@@ -109,7 +110,12 @@ describe("Kiswahili translations", () => {
       ...couponHealth(sel, fixtures, RULES.MJP17).checks.flatMap((c) => [c.label, c.detail]),
       ...formatSms(Object.fromEntries(fixtures.map((f) => [f.id, ["1", "X"] as Outcome[]])), fixtures, RULES.MJP17).errors,
     ];
-    expect(messages.length).toBeGreaterThan(5);
+    const real = { ...sampleCoupon("MJP17"), fixtures: fixtures.map((f) => ({ ...f, source: "live" as const, kickoffEstimated: false })) };
+    const firstKo = Math.min(...real.fixtures.map((f) => new Date(f.kickoff).getTime()));
+    for (const at of [firstKo - 60 * 60_000, firstKo - 5 * 60_000]) {
+      for (const r of dueCloseReminders(real, at, [])) messages.push(r.title, r.body);
+    }
+    expect(messages.length).toBeGreaterThan(9);
     const untranslated = messages.filter((m) => translateMessage(m, "sw") === m);
     expect(untranslated).toEqual([]);
   });

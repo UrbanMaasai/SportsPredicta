@@ -9,6 +9,9 @@ export const SW: Record<string, string> = {
   Consensus: "Makubaliano",
   Insights: "Uchambuzi",
   Language: "Lugha",
+  "Appearance: automatic (follows your device)": "Mwonekano: otomatiki (unafuata kifaa chako)",
+  "Appearance: light": "Mwonekano: mwanga",
+  "Appearance: dark": "Mwonekano: giza",
   Jackpot: "Jackpot",
   View: "Mwonekano",
   Import: "Leta",
@@ -421,6 +424,12 @@ export const SW: Record<string, string> = {
   "Anyone who opens this link gets this coupon and these picks loaded in their own browser. Nothing is uploaded — the slip travels inside the link.":
     "Yeyote atakayefungua kiungo hiki atapata kuponi hii na machaguo haya kwenye kivinjari chake. Hakuna kinachopakiwa — tiketi imo ndani ya kiungo.",
   "Copy link": "Nakili kiungo",
+  "Send the slip to a chat or group. The message ends with a link that opens these picks in SportsPredicta.":
+    "Tuma tiketi kwenye gumzo au kikundi. Ujumbe unaishia na kiungo kinachofungua machaguo haya kwenye SportsPredicta.",
+  "Open WhatsApp": "Fungua WhatsApp",
+  "Copy message": "Nakili ujumbe",
+  "Share…": "Shiriki…",
+  "My {name} picks": "Machaguo yangu ya {name}",
   "Save PNG": "Hifadhi PNG",
   "Save SVG": "Hifadhi SVG",
 
@@ -670,6 +679,13 @@ export const SW: Record<string, string> = {
   "Form trajectory {form}": "Mwenendo wa fomu {form}",
   "The source supplied no recent results for these teams": "Chanzo hakikutoa matokeo ya hivi karibuni ya timu hizi",
 
+  // Background notifications
+  "{name}: all results are in": "{name}: matokeo yote yamefika",
+  "{name}: {n} result found": "{name}: tokeo {n} limepatikana",
+  "{name}: {n} results found": "{name}: matokeo {n} yamepatikana",
+  "Open Results to see how your slips did, and check against the official results.":
+    "Fungua Matokeo uone tiketi zako zilivyofanya, na ulinganishe na matokeo rasmi.",
+
   // Slip health checks (labels and fixed details)
   "Rule compliance": "Kufuata kanuni",
   "Every leg picked": "Kila mechi imechaguliwa",
@@ -740,6 +756,10 @@ export const SW_PATTERNS: [RegExp, string][] = [
   [/^Pasted text is too long \(over ([\d,]+) characters\)\.(.*)$/, "Maandishi yaliyobandikwa ni marefu mno (zaidi ya herufi $1).$2"],
   [/^(.+) timed out after (\d+)s\.$/, "$1 imechukua muda mrefu kupita sekunde $2."],
   [/^Upstream request failed: (.+)$/, "Ombi kwa huduma ya nje limeshindwa: $1"],
+  // Coupon-closing reminders
+  [/^(.+) closes in about 2 hours$/, "$1 inafungwa baada ya takriban saa 2"],
+  [/^(.+) closes in 15 minutes$/, "$1 inafungwa baada ya dakika 15"],
+  [/^(.+): place your slip before the first kickoff\.$/, "$1: weka tiketi yako kabla ya mechi ya kwanza kuanza."],
   // Busy labels in Import
   [/^Reading screenshot (\d+) of (\d+)$/, "Inasoma picha ya skrini $1 kati ya $2"],
 ];

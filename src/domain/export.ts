@@ -65,13 +65,26 @@ const PICK_LABEL: Record<Outcome, string> = { "1": "Home", X: "Draw", "2": "Away
 
 /** Escape Telegram Markdown control characters in names that come from imports or share links. */
 const md = (s: string) => s.replace(/([_*`[\]])/g, "\\$1");
+/** WhatsApp has no escaping, so formatting characters in names are dropped instead. */
+const wa = (s: string) => s.replace(/[_*~`]/g, "");
 
-export function formatTelegram(
-  coupon: Coupon,
-  selections: Selections,
-  rules: JackpotRules,
-  slipName = "Slip",
-): string {
+export function formatTelegram(coupon: Coupon, selections: Selections, rules: JackpotRules, slipName = "Slip"): string {
+  return chatText(coupon, selections, rules, slipName, md);
+}
+
+/**
+ * The slip as a WhatsApp message (WhatsApp shows *text* in bold). With `link`, ends with a link that opens the
+ * coupon and picks in SportsPredicta.
+ */
+export function formatWhatsApp(coupon: Coupon, selections: Selections, rules: JackpotRules, slipName = "Slip", link?: string): string {
+  const text = chatText(coupon, selections, rules, slipName, wa);
+  return link ? `${text}\n\n🔗 Open in SportsPredicta: ${link}` : text;
+}
+
+/** Link that opens WhatsApp (app or web) with the message ready to send to any chat or group. */
+export const whatsAppUrl = (text: string) => `https://wa.me/?text=${encodeURIComponent(text)}`;
+
+function chatText(coupon: Coupon, selections: Selections, rules: JackpotRules, slipName: string, md: (s: string) => string): string {
   const lines = combinations(selections, coupon.fixtures);
   const rows = coupon.fixtures.map((f) => {
     const picks = selections[f.id] ?? [];

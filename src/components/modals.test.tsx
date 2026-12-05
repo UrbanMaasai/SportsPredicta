@@ -62,6 +62,16 @@ describe("tool modals", () => {
     expect(screen.getByText(/🏆 \*Mega Jackpot Pro\*/)).toBeInTheDocument();
   });
 
+  it("export modal opens WhatsApp with the slip and its link", async () => {
+    render(<ExportModal open onClose={vi.fn()} coupon={c} selections={sel} excluded={[]} rules={RULES.MJP17} slipName="Test" />);
+    await userEvent.click(screen.getByRole("button", { name: "WhatsApp" }));
+    const open = screen.getByRole("link", { name: "Open WhatsApp" });
+    const text = decodeURIComponent(open.getAttribute("href")!.replace("https://wa.me/?text=", ""));
+    expect(text).toMatch(/^🏆 \*Mega Jackpot Pro\* — Test/);
+    expect(text).toMatch(/Open in SportsPredicta: http.*#/);
+    expect(open).toHaveAttribute("target", "_blank");
+  });
+
   it("budget modal applies an optimised slip within budget", async () => {
     const onApply = vi.fn();
     const onClose = vi.fn();

@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { Coupon, Selections } from "../../domain/types";
 import type { JackpotRules } from "../../domain/jackpot";
 import { combinations } from "../../domain/jackpot";
-import { formatSms, formatTelegram, SMS_SHORTCODE, toCsv, toJson } from "../../domain/export";
+import { formatSms, formatTelegram, formatWhatsApp, SMS_SHORTCODE, toCsv, toJson, whatsAppUrl } from "../../domain/export";
 import { ticketSvg } from "../../domain/ticket";
 import { shareUrl } from "../../domain/share";
 import { copyText, download, kes } from "../../lib/api";
@@ -10,7 +10,7 @@ import { Modal } from "../ui/Modal";
 import { Segmented } from "../ui/Segmented";
 import { translateMessage, useT } from "../../i18n";
 
-type Tab = "sms" | "telegram" | "json" | "csv" | "ticket" | "link";
+type Tab = "sms" | "whatsapp" | "telegram" | "json" | "csv" | "ticket" | "link";
 
 async function svgToPng(svg: string): Promise<string> {
   const img = new Image();
@@ -58,6 +58,16 @@ export function ExportModal({
   const lines = combinations(selections, coupon.fixtures);
   const link = shareUrl(`${window.location.origin}${window.location.pathname}`, coupon, selections, excluded);
   const base = `${rules.kind.toLowerCase()}-${coupon.id}`;
+  const whatsapp = formatWhatsApp(coupon, selections, rules, slipName, link);
+  /** The phone's own share sheet (WhatsApp, SMS, email…), where the browser has one. */
+  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+  const share = async (text: string, url?: string) => {
+    try {
+      await navigator.share({ title: slipName, text, url });
+    } catch {
+      /* cancelled or not allowed: nothing to do */
+    }
+  };
 
   const copy = async (key: string, text: string) => {
     if (await copyText(text)) {
@@ -76,6 +86,7 @@ export function ExportModal({
         onChange={setTab}
         options={[
           { value: "sms", label: "SMS" },
+          { value: "whatsapp", label: "WhatsApp" },
           { value: "telegram", label: "Telegram" },
           { value: "json", label: "JSON" },
           { value: "csv", label: "CSV" },
@@ -105,6 +116,27 @@ export function ExportModal({
               ))}
             </ul>
           ))}
+        {tab === "whatsapp" && (
+          <>
+            <p className="text-sm text-ink-2">
+              {t("Send the slip to a chat or group. The message ends with a link that opens these picks in SportsPredicta.")}
+            </p>
+            {block(whatsapp)}
+            <div className="flex flex-wrap gap-2">
+              <a className="btn btn-primary" href={whatsAppUrl(whatsapp)} target="_blank" rel="noreferrer">
+                {t("Open WhatsApp")}
+              </a>
+              <button className="btn" onClick={() => copy("wa", whatsapp)}>
+                {t(copied === "wa" ? "Copied" : "Copy message")}
+              </button>
+              {canShare && (
+                <button className="btn" onClick={() => share(whatsapp)}>
+                  {t("Share…")}
+                </button>
+              )}
+            </div>
+          </>
+        )}
         {tab === "telegram" && (
           <>
             {block(telegram)}
@@ -135,9 +167,16 @@ export function ExportModal({
               {t("Anyone who opens this link gets this coupon and these picks loaded in their own browser. Nothing is uploaded — the slip travels inside the link.")}
             </p>
             {block(link)}
-            <button className="btn btn-primary" onClick={() => copy("link", link)}>
-              {t(copied === "link" ? "Copied" : "Copy link")}
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button className="btn btn-primary" onClick={() => copy("link", link)}>
+                {t(copied === "link" ? "Copied" : "Copy link")}
+              </button>
+              {canShare && (
+                <button className="btn" onClick={() => share(t("My {name} picks", { name: rules.name }), link)}>
+                  {t("Share…")}
+                </button>
+              )}
+            </div>
           </>
         )}
         {tab === "ticket" && (
