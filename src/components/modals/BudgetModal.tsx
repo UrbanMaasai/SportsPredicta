@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import type { Fixture, Selections, StrategyId } from "../../domain/types";
 import type { JackpotRules } from "../../domain/jackpot";
 import { optimizeBudget } from "../../domain/optimizer";
-import { buildStrategy, STRATEGIES } from "../../domain/strategies";
+import { buildStrategy, lockedPicks, STRATEGIES } from "../../domain/strategies";
 import { kes } from "../../lib/api";
 import { Modal } from "../ui/Modal";
 import { Segmented } from "../ui/Segmented";
@@ -15,6 +15,8 @@ export function BudgetModal({
   rules,
   onApply,
   excluded = [],
+  locked = [],
+  current = {},
 }: {
   open: boolean;
   onClose: () => void;
@@ -23,13 +25,19 @@ export function BudgetModal({
   onApply: (sel: Selections) => void;
   /** Legs excluded for sub-jackpot play: kept single and left out of the probability. */
   excluded?: string[];
+  /** Locked legs keep their current picks (from `current`); the optimiser works around them. */
+  locked?: string[];
+  current?: Selections;
 }) {
   const tr = useT();
   const [budget, setBudget] = useState(rules.stake * 16);
   const [base, setBase] = useState<StrategyId>("balanced");
   const result = useMemo(
-    () => optimizeBudget(fixtures, buildStrategy(base, fixtures, 0), rules, budget, excluded),
-    [fixtures, rules, budget, base, excluded],
+    () => {
+      const keep = lockedPicks(current, locked);
+      return optimizeBudget(fixtures, buildStrategy(base, fixtures, 0, keep), rules, budget, excluded, Object.keys(keep));
+    },
+    [fixtures, rules, budget, base, excluded, locked, current],
   );
   const byId = Object.fromEntries(fixtures.map((f) => [f.id, f]));
 
@@ -92,6 +100,12 @@ export function BudgetModal({
             {tr("Capped at {doubles} doubles and {lines} lines", { doubles: rules.maxDoubles, lines: rules.maxLines })}
             <span className="sep" />
             {tr("Leverage comes from covering the least predictable legs first.")}
+            {locked.length > 0 && (
+              <>
+                <span className="sep" />
+                {tr(locked.length === 1 ? "{n} locked leg kept as it is" : "{n} locked legs kept as they are", { n: locked.length })}
+              </>
+            )}
             {excluded.length > 0 && (
               <>
                 <span className="sep" />

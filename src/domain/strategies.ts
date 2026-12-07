@@ -1,3 +1,4 @@
+import { msg } from "../i18n";
 import type { Fixture, Outcome, Selections, StrategyId } from "./types";
 import { impliedProbabilities, isDrawZone, oddsFor, predictability, rankOutcomes } from "./odds";
 import { formIsReal, inSlump, momentum } from "./form";
@@ -75,6 +76,73 @@ export function pickFor(strategy: StrategyId, f: Fixture): Outcome {
   return PICKERS[strategy](f);
 }
 
+export interface PickReason {
+  pick: Outcome;
+  /** English sentence with {placeholders}; the UI translates it. */
+  reason: string;
+  vars: Record<string, string>;
+}
+
+const pctText = (p: number) => `${Math.round(p * 100)}%`;
+
+/**
+ * Why `strategy` picks what it does on this leg, following the same rules as the pickers above (a test checks
+ * that `explainPick(s, f).pick === pickFor(s, f)` for every leg).
+ */
+export function explainPick(strategy: StrategyId, f: Fixture): PickReason {
+  const name = (o: Outcome) => (o === "1" ? f.home : o === "2" ? f.away : "X");
+  const at = (o: Outcome) => oddsFor(f.odds, o).toFixed(2);
+  if (f.oddsMissing) {
+    return { pick: pickFavorite(f), reason: msg("No odds for this match, so every strategy takes the same default pick."), vars: {} };
+  }
+  const p = impliedProbabilities(f.odds);
+  const m = modelProbabilities(f);
+  const fav = rankOutcomes(f.odds)[0];
+  const favVars = { pick: name(fav), odds: at(fav), pct: pctText(p[fav]) };
+  if (strategy === "favorites") {
+    return { pick: fav, reason: msg("Lowest price: {pick} at {odds}, a {pct} chance by the market."), vars: favVars };
+  }
+  if (strategy === "balanced") {
+    if (p[fav] >= 0.55) return { pick: fav, reason: msg("Clear favourite: {pick} at {odds} is a {pct} chance, so it is kept."), vars: favVars };
+    if (isDrawZone(f.odds) && p[fav] < 0.47) {
+      return { pick: "X", reason: msg("Draw zone: the draw is priced {odds} and no side is above {pct}, so the draw is picked."), vars: { odds: at("X"), pct: pctText(p[fav]) } };
+    }
+    const dog: Outcome = fav === "1" ? "2" : fav === "2" ? "1" : m["1"] > m["2"] ? "1" : "2";
+    const dogOdds = oddsFor(f.odds, dog);
+    if (dogOdds >= 2.4 && dogOdds <= 4.2 && m[dog] > m[fav]) {
+      return {
+        pick: dog,
+        reason: msg("Form-backed underdog: {pick} at {odds}. Recent form makes it {mpct} likely against {fpct} for the favourite."),
+        vars: { pick: name(dog), odds: at(dog), mpct: pctText(m[dog]), fpct: pctText(m[fav]) },
+      };
+    }
+    const top = (Object.keys(m) as Outcome[]).reduce((a, b) => (m[b] > m[a] ? b : a));
+    return { pick: top, reason: msg("Most likely after adjusting for form: {pick}, {mpct}."), vars: { pick: name(top), mpct: pctText(m[top]) } };
+  }
+  const candidates = (["1", "X", "2"] as Outcome[]).filter((o) => o !== fav && oddsFor(f.odds, o) >= 2.5);
+  const best = candidates.reduce<{ o: Outcome; e: number } | null>((acc, o) => {
+    const e = edge(f, o);
+    return !acc || e > acc.e ? { o, e } : acc;
+  }, null);
+  const pFav = p[fav];
+  if (best && best.e > -0.02 && pFav < 0.62) {
+    const e = Math.round(best.e * 100);
+    return {
+      pick: best.o,
+      reason: msg("Upset with value: {pick} at {odds} returns {edge} per bet by the form model, and the favourite is only {pct}."),
+      vars: { pick: name(best.o), odds: at(best.o), edge: `${e >= 0 ? "+" : "−"}${Math.abs(e)}%`, pct: pctText(pFav) },
+    };
+  }
+  if (best && pFav < 0.42) {
+    return {
+      pick: best.o,
+      reason: msg("Fragile favourite at {pct}, so the best-value alternative {pick} at {odds} is taken."),
+      vars: { pick: name(best.o), odds: at(best.o), pct: pctText(pFav) },
+    };
+  }
+  return { pick: fav, reason: msg("Favourite kept: {pick} at {odds} is a {pct} chance, and no upset makes a strong enough case against it."), vars: favVars };
+}
+
 /** Least predictable legs first. */
 export function legsByUncertainty(fixtures: Fixture[]): Fixture[] {
   return [...fixtures].sort((a, b) => predictability(a.odds) - predictability(b.odds));
@@ -93,10 +161,45 @@ export function applyDoubles(selections: Selections, fixtures: Fixture[], n: num
   return out;
 }
 
-export function buildStrategy(strategy: StrategyId, fixtures: Fixture[], doubles = 0): Selections {
+/**
+ * The strategy's picks for every leg, plus `doubles` double chances on the most uncertain legs. Legs in `locked`
+ * (fixture id → picks you chose and locked) keep those picks, and the doubles go on the other legs.
+ */
+export function buildStrategy(strategy: StrategyId, fixtures: Fixture[], doubles = 0, locked: Selections = {}): Selections {
+  const isLocked = (f: Fixture) => (locked[f.id]?.length ?? 0) > 0;
+  const free = fixtures.filter((f) => !isLocked(f));
   const base: Selections = {};
-  for (const f of fixtures) base[f.id] = [pickFor(strategy, f)];
-  return applyDoubles(base, fixtures, doubles);
+  for (const f of free) base[f.id] = [pickFor(strategy, f)];
+  const picked = applyDoubles(base, free, doubles);
+  // Keep fixture order, so slips compare and save the same way with or without locks.
+  return Object.fromEntries(fixtures.map((f) => [f.id, isLocked(f) ? locked[f.id] : picked[f.id]]));
+}
+
+/** The current picks of the locked legs (legs without a pick can't be locked and are skipped). */
+export function lockedPicks(selections: Selections, locked: string[]): Selections {
+  return Object.fromEntries(locked.filter((id) => (selections[id]?.length ?? 0) > 0).map((id) => [id, selections[id]]));
+}
+
+/**
+ * What Generate produces: the strategy with `doubles` double chances, keeping locked legs. Locked double chances
+ * use up part of the `maxDoubles` cap, so the slip never breaks it because of a lock.
+ */
+export function generateSlip(
+  strategy: StrategyId,
+  fixtures: Fixture[],
+  doubles: number,
+  current: Selections,
+  locked: string[],
+  maxDoubles: number,
+): Selections {
+  const keep = lockedPicks(current, locked);
+  const lockedDoubles = Object.values(keep).filter((p) => p.length > 1).length;
+  return buildStrategy(strategy, fixtures, Math.max(0, Math.min(doubles, maxDoubles - lockedDoubles)), keep);
+}
+
+/** Put the locked legs' picks back into a slip a tool produced. */
+export function keepLocked(next: Selections, current: Selections, locked: string[]): Selections {
+  return { ...next, ...lockedPicks(current, locked) };
 }
 
 // ---------- Comparison ----------

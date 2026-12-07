@@ -547,6 +547,7 @@ export const SW: Record<string, string> = {
   "Group play: record how many shares this ticket was split into": "Kucheza kwa kikundi: rekodi tiketi hii iligawanywa sehemu ngapi",
   "Copy what each person pays, to send to your group": "Nakili kiasi kila mtu analipa, ili kutuma kwa kikundi chako",
   "Copy split": "Nakili mgawanyo",
+  "Send what each person pays to your WhatsApp group": "Tuma kiasi kila mtu analipa kwa kikundi chako cha WhatsApp",
   "This slip belongs to another coupon": "Tiketi hii ni ya kuponi nyingine",
   "No strategy runs yet. Each Generate is recorded here.": "Bado hakuna mikakati iliyotekelezwa. Kila Tengeneza hurekodiwa hapa.",
   "Generate this strategy again on the current coupon": "Tengeneza mkakati huu tena kwenye kuponi ya sasa",
@@ -671,6 +672,38 @@ export const SW: Record<string, string> = {
   "The bar shows how often it happened; the tick marks what the model predicted. Well calibrated means they line up.":
     "Upau unaonyesha mara ngapi ilitokea; alama inaonyesha modeli ilichotabiri. Ulinganifu mzuri ni vikilingana.",
   "Manage my rounds": "Simamia raundi zangu",
+  // Locked picks
+  "Leg {leg} picks": "Machaguo ya mechi {leg}",
+  "Unlock leg {leg}": "Fungua mechi {leg}",
+  "Lock leg {leg} picks": "Funga machaguo ya mechi {leg}",
+  "Lock this pick so Generate and the tools leave it as it is": "Funga chaguo hili ili Tengeneza na zana nyingine zisilibadilishe",
+  Locked: "Imefungwa",
+  "Lock pick": "Funga chaguo",
+  "{n} leg locked": "mechi {n} imefungwa",
+  "{n} legs locked": "mechi {n} zimefungwa",
+  "Unlock all": "Fungua zote",
+  "{n} locked leg kept as it is": "mechi {n} iliyofungwa imebaki ilivyo",
+  "{n} locked legs kept as they are": "mechi {n} zilizofungwa zimebaki zilivyo",
+
+  // Why this pick
+  "Why each strategy picks what it does": "Kwa nini kila mkakati unachagua hivyo",
+  "the draw": "sare",
+  "on your slip": "kwenye tiketi yako",
+  "No odds for this match, so every strategy takes the same default pick.": "Hakuna odds za mechi hii, kwa hivyo kila mkakati unachukua chaguo lilelile la msingi.",
+  "Lowest price: {pick} at {odds}, a {pct} chance by the market.": "Bei ya chini zaidi: {pick} kwa {odds}, nafasi ya {pct} kwa mujibu wa soko.",
+  "Clear favourite: {pick} at {odds} is a {pct} chance, so it is kept.": "Mpendwa dhahiri: {pick} kwa {odds} ina nafasi ya {pct}, kwa hivyo inabaki.",
+  "Draw zone: the draw is priced {odds} and no side is above {pct}, so the draw is picked.":
+    "Eneo la sare: sare ina bei ya {odds} na hakuna upande unaozidi {pct}, kwa hivyo sare inachaguliwa.",
+  "Form-backed underdog: {pick} at {odds}. Recent form makes it {mpct} likely against {fpct} for the favourite.":
+    "Timu dhaifu inayoungwa mkono na fomu: {pick} kwa {odds}. Fomu ya hivi karibuni inaipa nafasi ya {mpct} dhidi ya {fpct} ya mpendwa.",
+  "Most likely after adjusting for form: {pick}, {mpct}.": "Uwezekano mkubwa zaidi baada ya kurekebisha kwa fomu: {pick}, {mpct}.",
+  "Upset with value: {pick} at {odds} returns {edge} per bet by the form model, and the favourite is only {pct}.":
+    "Mshtuko wenye thamani: {pick} kwa {odds} inarudisha {edge} kwa kila dau kwa modeli ya fomu, na mpendwa ana {pct} tu.",
+  "Fragile favourite at {pct}, so the best-value alternative {pick} at {odds} is taken.":
+    "Mpendwa dhaifu mwenye {pct}, kwa hivyo mbadala wenye thamani zaidi {pick} kwa {odds} unachukuliwa.",
+  "Favourite kept: {pick} at {odds} is a {pct} chance, and no upset makes a strong enough case against it.":
+    "Mpendwa anabaki: {pick} kwa {odds} ina nafasi ya {pct}, na hakuna mshtuko wenye hoja ya kutosha dhidi yake.",
+
   // Charts
   Attack: "Mashambulizi",
   Defence: "Ulinzi",

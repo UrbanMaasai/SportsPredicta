@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, lazy, Suspense } from "react";
 import type { JackpotKind, Slip } from "./domain/types";
 import { DEFAULT_PRIZES, type PrizeTable } from "./domain/jackpot";
 import { Countdown } from "./components/ui/Countdown";
-import { STRATEGIES, buildStrategy, slipProbability } from "./domain/strategies";
+import { STRATEGIES, generateSlip, slipProbability } from "./domain/strategies";
 import { combinations } from "./domain/jackpot";
 import type { StrategyId } from "./domain/types";
 import { useJackpot } from "./hooks/useJackpot";
@@ -163,6 +163,7 @@ export default function App() {
   }, [prizes]);
 
   const { coupon, selections, excluded, strategy, doubles } = state;
+  const locked = state.locked ?? [];
   const minute = Math.floor(now / 60_000);
   // Re-read stored rounds each minute and whenever a dialog closes (Results may have settled one).
   const awaiting = useMemo(
@@ -186,7 +187,7 @@ export default function App() {
   /** Generate a strategy slip and log the run to strategy history. */
   const generate = (strategy: StrategyId, doubles: number) => {
     actions.applyStrategy(strategy, doubles);
-    const sel = buildStrategy(strategy, fixtures, doubles);
+    const sel = generateSlip(strategy, fixtures, doubles, selections, locked, rules.maxDoubles);
     const lines = combinations(sel, fixtures);
     auth.recordRun({
       id: crypto.randomUUID(),
@@ -413,6 +414,8 @@ export default function App() {
                   canUndo={canUndo}
                   canRedo={canRedo}
                   onTool={(id) => modals.open(id, id === "drift" ? modals.fixtureId ?? first?.id : undefined)}
+                  locked={locked.length}
+                  onUnlockAll={actions.unlockAll}
                 />
               </div>
               <CouponGrid
@@ -423,6 +426,8 @@ export default function App() {
                 onToggle={actions.toggle}
                 onExclude={actions.toggleExclude}
                 onOpenMatch={(id) => modals.open("match", id)}
+                locked={locked}
+                onLock={actions.toggleLock}
               />
             </section>
             <SlipPanel
@@ -476,12 +481,26 @@ export default function App() {
       <Suspense fallback={null}>
         {modals.isOpen("import") && <ImportModal open onClose={modals.close} kind={kind} onLoad={actions.loadCoupon} />}
         {modals.isOpen("export") && <ExportModal open onClose={modals.close} coupon={coupon} selections={selections} excluded={excluded} rules={rules} slipName={strategyLabel} />}
-        {modals.isOpen("budget") && <BudgetModal open onClose={modals.close} fixtures={fixtures} rules={rules} excluded={excluded} onApply={(s) => actions.setSelections(s)} />}
+        {modals.isOpen("budget") && <BudgetModal
+            open
+            onClose={modals.close}
+            fixtures={fixtures}
+            rules={rules}
+            excluded={excluded}
+            onApply={(s) => actions.setSelections(s)}
+            locked={locked}
+            current={selections}
+          />}
         {modals.isOpen("hedge") && <HedgeModal open onClose={modals.close} fixtures={fixtures} rules={rules} onUse={(s) => actions.setSelections(s)} />}
         {modals.isOpen("simulate") && <SimulatorModal open onClose={modals.close} fixtures={fixtures} selections={selections} excluded={excluded} rules={rules} />}
         {modals.isOpen("backtest") && <BacktestModal open onClose={modals.close} kind={kind} />}
         {modals.isOpen("drift") && <DriftModal open onClose={modals.close} fixtures={fixtures} initialId={modals.fixtureId} />}
-        {modals.isOpen("match") && <MatchModal open onClose={modals.close} fixture={fixtures.find((f) => f.id === modals.fixtureId)} />}
+        {modals.isOpen("match") && <MatchModal
+            open
+            onClose={modals.close}
+            fixture={fixtures.find((f) => f.id === modals.fixtureId)}
+            picks={modals.fixtureId ? selections[modals.fixtureId] : undefined}
+          />}
         {modals.isOpen("portfolio") && (
           <PortfolioModal open onClose={modals.close} coupon={coupon} currentSelections={selections} slips={auth.slips} />
         )}
