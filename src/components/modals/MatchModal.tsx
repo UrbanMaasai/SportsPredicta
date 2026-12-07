@@ -16,12 +16,17 @@ export function MatchModal({
   onClose,
   fixture,
   picks = [],
+  note = "",
+  onNote,
 }: {
   open: boolean;
   onClose: () => void;
   fixture: Fixture | undefined;
   /** Your current picks on this leg, to mark which strategy reasons match your slip. */
   picks?: Outcome[];
+  /** Your note on this leg, and a way to change it. */
+  note?: string;
+  onNote?: (text: string) => void;
 }) {
   const t = useT();
   const lang = useLang();
@@ -138,6 +143,21 @@ export function MatchModal({
           <DriftChart fixture={fixture} />
         </section>
       </div>
+      {onNote && (
+        <section className="mt-5">
+          <label htmlFor="leg-note" className="mb-1 block text-sm font-semibold">
+            {t("Your notes")}
+          </label>
+          <textarea
+            id="leg-note"
+            className="input h-20 w-full py-2"
+            maxLength={500}
+            placeholder={t("Team news, injuries, a tip from a friend… Saved on this device with the coupon.")}
+            value={note}
+            onChange={(e) => onNote(e.target.value)}
+          />
+        </section>
+      )}
       <section className="mt-5" aria-labelledby="why-picks">
         <h3 id="why-picks" className="mb-2 text-sm font-semibold">
           {t("Why each strategy picks what it does")}

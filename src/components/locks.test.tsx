@@ -63,3 +63,24 @@ describe("why this pick", () => {
     expect(within(section).getAllByText("on your slip").length).toBeGreaterThan(0);
   });
 });
+
+describe("match notes", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("saves a note from match details, shows it in the grid and keeps it after reload", async () => {
+    const { unmount } = render(<App />);
+    const row = screen.getAllByRole("row")[1];
+    await userEvent.click(within(row).getAllByRole("button")[0]);
+    await userEvent.type(await screen.findByLabelText("Your notes"), "Striker out injured");
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.getByRole("button", { name: "Your note on leg 1: Striker out injured" })).toBeInTheDocument();
+    unmount();
+    render(<App />);
+    expect(screen.getByRole("button", { name: "Your note on leg 1: Striker out injured" })).toBeInTheDocument();
+    // Clicking the note opens the match with the note ready to edit; clearing it removes it.
+    await userEvent.click(screen.getByRole("button", { name: /Your note on leg 1/ }));
+    await userEvent.clear(await screen.findByLabelText("Your notes"));
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("button", { name: /Your note on leg 1/ })).not.toBeInTheDocument();
+  });
+});

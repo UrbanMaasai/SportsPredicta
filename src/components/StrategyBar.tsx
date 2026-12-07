@@ -97,6 +97,7 @@ export function StrategyBar({
       <div className="-mx-1 flex max-w-full items-center gap-1 overflow-x-auto px-1 sm:flex-wrap [&>button]:shrink-0">
         <button className="btn btn-ghost" onClick={() => onTool("budget")}>{t("Budget")}</button>
         <button className="btn btn-ghost" onClick={() => onTool("hedge")}>{t("Hedge")}</button>
+        <button className="btn btn-ghost" onClick={() => onTool("reduce")}>{t("Reduce")}</button>
         <button className="btn btn-ghost" onClick={() => onTool("portfolio")}>{t("Portfolio")}</button>
         <button className="btn btn-ghost" onClick={() => onTool("simulate")}>{t("Simulate")}</button>
         <button className="btn btn-ghost" onClick={() => onTool("backtest")}>{t("Backtest")}</button>
