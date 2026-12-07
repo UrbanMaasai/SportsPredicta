@@ -1,7 +1,7 @@
-import type { Fixture, Outcome } from "../../domain/types";
+import type { Fixture, Outcome, StrategyId } from "../../domain/types";
 import { impliedProbabilities, overround, predictability } from "../../domain/odds";
 import { currentStreak, formIsReal, formPoints, h2hIsReal, slumpSide } from "../../domain/form";
-import { modelProbabilities } from "../../domain/strategies";
+import { explainPick, modelProbabilities, STRATEGIES } from "../../domain/strategies";
 import { tacticalProfile } from "../../domain/analytics";
 import { Modal } from "../ui/Modal";
 import { H2HChart } from "../charts/H2HChart";
@@ -11,7 +11,18 @@ import { DriftChart } from "./DriftModal";
 import { C } from "../charts/useD3";
 import { useLang, useT } from "../../i18n";
 
-export function MatchModal({ open, onClose, fixture }: { open: boolean; onClose: () => void; fixture: Fixture | undefined }) {
+export function MatchModal({
+  open,
+  onClose,
+  fixture,
+  picks = [],
+}: {
+  open: boolean;
+  onClose: () => void;
+  fixture: Fixture | undefined;
+  /** Your current picks on this leg, to mark which strategy reasons match your slip. */
+  picks?: Outcome[];
+}) {
   const t = useT();
   const lang = useLang();
   if (!fixture) return null;
@@ -127,6 +138,29 @@ export function MatchModal({ open, onClose, fixture }: { open: boolean; onClose:
           <DriftChart fixture={fixture} />
         </section>
       </div>
+      <section className="mt-5" aria-labelledby="why-picks">
+        <h3 id="why-picks" className="mb-2 text-sm font-semibold">
+          {t("Why each strategy picks what it does")}
+        </h3>
+        <ul className="divide-y divide-line rounded-md border border-line text-sm">
+          {(Object.keys(STRATEGIES) as StrategyId[]).map((s) => {
+            const r = explainPick(s, fixture);
+            const label = r.pick === "X" ? t("Draw") : r.pick === "1" ? fixture.home : fixture.away;
+            const vars = Object.fromEntries(Object.entries(r.vars).map(([k, v]) => [k, v === "X" ? t("the draw") : v]));
+            return (
+              <li key={s} className="flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-baseline sm:gap-3">
+                <span className="w-32 shrink-0 font-medium">{t(STRATEGIES[s].label)}</span>
+                <span className="w-40 shrink-0">
+                  <span className="num mr-1.5 text-ink-3">{r.pick}</span>
+                  {label}
+                  {picks.includes(r.pick) && <span className="meta ml-1.5 text-accent-ink">{t("on your slip")}</span>}
+                </span>
+                <span className="text-ink-2">{t(r.reason, vars)}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
     </Modal>
   );
 }

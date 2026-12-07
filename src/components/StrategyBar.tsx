@@ -4,6 +4,7 @@ import type { JackpotRules } from "../domain/jackpot";
 import { STRATEGIES } from "../domain/strategies";
 import { Segmented } from "./ui/Segmented";
 import type { ModalId } from "../hooks/useModals";
+import { LockIcon } from "./ui/LockIcon";
 import { useT } from "../i18n";
 
 export function StrategyBar({
@@ -16,6 +17,8 @@ export function StrategyBar({
   onRedo,
   canUndo,
   canRedo,
+  locked = 0,
+  onUnlockAll,
 }: {
   rules: JackpotRules;
   strategy: StrategyId | "custom";
@@ -26,6 +29,9 @@ export function StrategyBar({
   onRedo: () => void;
   canUndo: boolean;
   canRedo: boolean;
+  /** Number of locked legs, and a way to unlock them all. */
+  locked?: number;
+  onUnlockAll?: () => void;
 }) {
   const [s, setS] = useState<StrategyId>(strategy === "custom" ? "balanced" : strategy);
   const [d, setD] = useState(doubles);
@@ -74,6 +80,17 @@ export function StrategyBar({
           </button>
         </span>
         </div>
+        {locked > 0 && (
+          <span className="flex items-center gap-1.5 text-sm text-ink-2" role="status">
+            <LockIcon locked className="text-accent-ink" />
+            {t(locked === 1 ? "{n} leg locked" : "{n} legs locked", { n: locked })}
+            {onUnlockAll && (
+              <button className="btn btn-ghost h-7 px-2 text-xs" onClick={onUnlockAll}>
+                {t("Unlock all")}
+              </button>
+            )}
+          </span>
+        )}
         <span className="meta hidden lg:inline">{t(STRATEGIES[s].blurb)}</span>
       </div>
       {/* One swipeable row of tools on phones; wraps normally on wider screens. */}

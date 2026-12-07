@@ -20,10 +20,12 @@ interface LegOption {
   logCov: number;
 }
 
-function legOptions(f: Fixture, base: Outcome, allowTriple: boolean, excluded: boolean): LegOption[] {
+function legOptions(f: Fixture, base: Outcome, allowTriple: boolean, excluded: boolean, locked?: Outcome[]): LegOption[] {
+  const m = modelProbabilities(f);
+  // A locked leg keeps the picks you chose; it still uses up a double or triple if it is one.
+  if (locked?.length) return [{ picks: locked, logCov: excluded ? 0 : Math.log(locked.reduce((s, o) => s + m[o], 0)) }];
   // An excluded leg doesn't need to be right for the targeted sub-jackpot: keep one pick, spend nothing on it.
   if (excluded) return [{ picks: [base], logCov: 0 }];
-  const m = modelProbabilities(f);
   const others = (["1", "X", "2"] as Outcome[]).filter((o) => o !== base).sort((a, b) => m[b] - m[a]);
   const opts: LegOption[] = [
     { picks: [base], logCov: Math.log(m[base]) },
@@ -38,7 +40,8 @@ function legOptions(f: Fixture, base: Outcome, allowTriple: boolean, excluded: b
  * upgrade to double (x2 lines) or triple (x3 lines) to maximise the probability the slip lands,
  * subject to cost <= budget, the double-chance cap and the line cap. Solved exactly by dynamic
  * programming over (doubles, triples) counts. Legs in `excluded` (sub-jackpot play) stay single and are left out
- * of the probability, matching slipProbability.
+ * of the probability, matching slipProbability. Legs in `locked` keep their picks from `base` and are never changed;
+ * a locked double or triple counts towards the caps and the cost.
  */
 export function optimizeBudget(
   fixtures: Fixture[],
@@ -46,6 +49,7 @@ export function optimizeBudget(
   rules: JackpotRules,
   budget: number,
   excluded: string[] = [],
+  locked: string[] = [],
 ): OptimizerResult | null {
   if (budget < rules.stake || fixtures.length === 0) return null;
   const maxLines = Math.min(rules.maxLines, Math.floor(budget / rules.stake));
@@ -53,7 +57,9 @@ export function optimizeBudget(
   const maxD = Math.min(rules.maxDoubles, Math.floor(Math.log2(maxLines)), fixtures.length);
   const maxT = allowTriple ? Math.floor(Math.log(maxLines) / Math.log(3)) : 0;
 
-  const options = fixtures.map((f) => legOptions(f, (base[f.id] ?? [])[0] ?? "1", allowTriple, excluded.includes(f.id)));
+  const options = fixtures.map((f) =>
+    legOptions(f, (base[f.id] ?? [])[0] ?? "1", allowTriple, excluded.includes(f.id), locked.includes(f.id) ? base[f.id] : undefined),
+  );
   const NEG = -Infinity;
   // dp[d][t] = best sum of logCov using exactly d doubles and t triples over processed legs
   let dp: number[][] = Array.from({ length: maxD + 1 }, () => Array(maxT + 1).fill(NEG));
@@ -66,8 +72,8 @@ export function optimizeBudget(
       for (let t = 0; t <= maxT; t++) {
         if (dp[d][t] === NEG) continue;
         opts.forEach((o, k) => {
-          const d2 = d + (k === 1 ? 1 : 0);
-          const t2 = t + (k === 2 ? 1 : 0);
+          const d2 = d + (o.picks.length === 2 ? 1 : 0);
+          const t2 = t + (o.picks.length === 3 ? 1 : 0);
           if (d2 > maxD || t2 > maxT) return;
           const v = dp[d][t] + o.logCov;
           if (v > nd[d2][t2]) {
@@ -97,8 +103,10 @@ export function optimizeBudget(
   const triples: string[] = [];
   fixtures.forEach((f, i) => {
     selections[f.id] = options[i][ks[i]].picks;
-    if (ks[i] === 1) doubles.push(f.id);
-    if (ks[i] === 2) triples.push(f.id);
+    // Only the legs the optimiser chose; locked legs are reported as they are.
+    if (locked.includes(f.id)) return;
+    if (selections[f.id].length === 2) doubles.push(f.id);
+    if (selections[f.id].length === 3) triples.push(f.id);
   });
   const lines = combinations(selections, fixtures);
   const cost = lines * rules.stake;

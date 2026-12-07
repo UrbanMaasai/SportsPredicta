@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Coupon, JackpotKind, Outcome, Selections, StrategyId } from "../domain/types";
 import { RULES, togglePick } from "../domain/jackpot";
 import { isCouponOpen, sampleCoupon } from "../domain/fixtures";
-import { buildStrategy } from "../domain/strategies";
+import { buildStrategy, generateSlip, keepLocked } from "../domain/strategies";
 import { recordSnapshots } from "../domain/drift";
 import { emptyTimeline, record, redo, undo, type Timeline } from "../domain/history";
 import { isFixture, loadOddsHistory, loadSession, rememberCoupon, saveOddsHistory, saveSession, type KindState, type Session } from "../lib/storage";
@@ -10,8 +10,8 @@ import { isFixture, loadOddsHistory, loadSession, rememberCoupon, saveOddsHistor
 export type View = "coupon" | "compare" | "consensus" | "insights";
 
 /** The part of a jackpot's state that undo/redo restores. */
-type Snap = Pick<KindState, "selections" | "excluded" | "strategy" | "doubles">;
-const snap = (s: KindState): Snap => ({ selections: s.selections, excluded: s.excluded, strategy: s.strategy, doubles: s.doubles });
+type Snap = Pick<KindState, "selections" | "excluded" | "strategy" | "doubles" | "locked">;
+const snap = (s: KindState): Snap => ({ selections: s.selections, excluded: s.excluded, strategy: s.strategy, doubles: s.doubles, locked: s.locked ?? [] });
 
 interface Store {
   byKind: Record<JackpotKind, KindState>;
@@ -50,7 +50,8 @@ export function isUsableKindState(s: unknown, kind: JackpotKind): s is KindState
     k.excluded.every((x) => typeof x === "string") &&
     (k.strategy === "custom" || k.strategy === "favorites" || k.strategy === "balanced" || k.strategy === "bold") &&
     typeof k.doubles === "number" &&
-    Number.isFinite(k.doubles)
+    Number.isFinite(k.doubles) &&
+    (k.locked === undefined || (Array.isArray(k.locked) && k.locked.every((x) => typeof x === "string")))
   );
 }
 
@@ -134,11 +135,29 @@ export function useJackpot() {
   const actions = useMemo(
     () => ({
       toggle: (fixtureId: string, o: Outcome) =>
-        edit((s) => ({ ...s, selections: togglePick(s.selections, fixtureId, o), strategy: "custom" })),
+        edit((s) => {
+          const selections = togglePick(s.selections, fixtureId, o);
+          // A leg left with no pick can't stay locked.
+          const locked = (s.locked ?? []).filter((id) => id !== fixtureId || selections[id]?.length);
+          return { ...s, selections, strategy: "custom", locked };
+        }),
+      /** Picks from a tool (budget optimiser, hedge ticket, consensus…); locked legs keep their picks. */
       setSelections: (selections: Selections, strategy: StrategyId | "custom" = "custom") =>
-        edit((s) => ({ ...s, selections, strategy })),
+        edit((s) => ({ ...s, selections: keepLocked(selections, s.selections, s.locked ?? []), strategy })),
       applyStrategy: (strategy: StrategyId, doubles: number) =>
-        edit((s) => ({ ...s, strategy, doubles, selections: buildStrategy(strategy, s.coupon.fixtures, doubles) })),
+        edit((s) => ({
+          ...s,
+          strategy,
+          doubles,
+          selections: generateSlip(strategy, s.coupon.fixtures, doubles, s.selections, s.locked ?? [], RULES[kind].maxDoubles),
+        })),
+      toggleLock: (fixtureId: string) =>
+        edit((s) => {
+          const cur = s.locked ?? [];
+          if (cur.includes(fixtureId)) return { ...s, locked: cur.filter((id) => id !== fixtureId) };
+          return s.selections[fixtureId]?.length ? { ...s, locked: [...cur, fixtureId] } : s;
+        }),
+      unlockAll: () => edit((s) => ({ ...s, locked: [] })),
       toggleExclude: (fixtureId: string) =>
         edit((s) => ({
           ...s,
@@ -153,7 +172,7 @@ export function useJackpot() {
       /** Load a coupon together with specific picks (e.g. from a shared link). */
       loadSlip: (coupon: Coupon, selections: Selections, excluded: string[]) => {
         rememberCoupon(coupon);
-        replace(coupon.kind, { ...freshKindState(coupon.kind, new Date(), coupon), selections, excluded, strategy: "custom" });
+        replace(coupon.kind, { ...freshKindState(coupon.kind, new Date(), coupon), selections, excluded, strategy: "custom", locked: [] });
       },
       /**
        * Swap in an updated version of the loaded coupon (same fixture ids, new market odds) without touching

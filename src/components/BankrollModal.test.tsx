@@ -134,6 +134,8 @@ describe("Splitting a slip (group play)", () => {
     const { unmount } = render(<SlipsModal open onClose={vi.fn()} slips={[shared]} currentCouponId={c.id} onRestore={vi.fn()} onDelete={vi.fn()} syncLabel="" onShare={vi.fn()} />);
     expect(screen.getByText(/Your share/)).toHaveTextContent("Your share 1/3 · KES 33");
     expect(screen.getByRole("button", { name: "Copy split" })).toBeInTheDocument();
+    const wa = screen.getByRole("link", { name: "WhatsApp" });
+    expect(decodeURIComponent(wa.getAttribute("href")!)).toMatch(/^https:\/\/wa\.me\/\?text=.*per share/s);
     unmount();
     render(<BankrollModal open onClose={vi.fn()} slips={[shared]} onUnplace={vi.fn()} now={now} />);
     expect(screen.getByText("Homes").closest("tr")).toHaveTextContent(`Your share of a KES ${stake} ticket`);

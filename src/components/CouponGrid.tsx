@@ -7,6 +7,7 @@ import { currentStreak, filterSlumps, formIsReal, slumpSide } from "../domain/fo
 import { formatOdds, isDrawZone, oddsFor, predictability } from "../domain/odds";
 import { FormSparkline } from "./charts/FormSparkline";
 import { translate, useLang, useT } from "../i18n";
+import { LockIcon } from "./ui/LockIcon";
 
 const OUTS: Outcome[] = ["1", "X", "2"];
 
@@ -35,6 +36,8 @@ export function CouponGrid({
   onToggle,
   onExclude,
   onOpenMatch,
+  locked = [],
+  onLock,
 }: {
   fixtures: Fixture[];
   selections: Selections;
@@ -43,6 +46,9 @@ export function CouponGrid({
   onToggle: (id: string, o: Outcome) => void;
   onExclude: (id: string) => void;
   onOpenMatch: (id: string) => void;
+  /** Legs whose picks are locked against Generate and the tools. */
+  locked?: string[];
+  onLock?: (id: string) => void;
 }) {
   const t = useT();
   const lang = useLang();
@@ -78,7 +84,7 @@ export function CouponGrid({
     return t(f.oddsMissing ? "No odds" : isDrawZone(f.odds) ? "Draw zone" : pred < 0.18 ? "Open game" : pred > 0.4 ? "Clear favourite" : "Lean");
   };
   const pickButtons = (f: Fixture, picks: Outcome[], wide = false) => (
-    <div className={wide ? "grid grid-cols-3 gap-2" : "flex gap-1.5"} role="group" aria-label={`Leg ${f.leg} picks`}>
+    <div className={wide ? "grid grid-cols-3 gap-2" : "flex gap-1.5"} role="group" aria-label={t("Leg {leg} picks", { leg: f.leg })}>
       {OUTS.map((o) => (
         <button
           key={o}
@@ -96,6 +102,28 @@ export function CouponGrid({
       ))}
     </div>
   );
+  /** Lock button: keeps this leg's picks when you Generate or use a tool. Needs at least one pick. */
+  const lockButton = (f: Fixture, picks: Outcome[], withText = false) => {
+    if (!onLock) return null;
+    const on = locked.includes(f.id);
+    const label = on ? t("Unlock leg {leg}", { leg: f.leg }) : t("Lock leg {leg} picks", { leg: f.leg });
+    return (
+      <button
+        type="button"
+        aria-pressed={on}
+        aria-label={label}
+        title={on ? label : t("Lock this pick so Generate and the tools leave it as it is")}
+        disabled={!on && picks.length === 0}
+        onClick={() => onLock(f.id)}
+        className={`inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md transition-colors disabled:opacity-40 ${
+          withText ? "px-2 text-xs font-medium" : "w-8"
+        } ${on ? "bg-accent-soft text-accent-ink" : "text-ink-3 hover:bg-sunken hover:text-ink-2"}`}
+      >
+        <LockIcon locked={on} />
+        {withText && (on ? t("Locked") : t("Lock pick"))}
+      </button>
+    );
+  };
   const slumpToggle = (
     <button
       type="button"
@@ -170,8 +198,9 @@ export function CouponGrid({
                   )}
                 </p>
                 {pickButtons(f, picks, true)}
-                {tiered && (
-                  <label className="mt-2 flex items-center gap-2 text-xs text-ink-2">
+                <div className="mt-2 flex items-center justify-between gap-2">
+                {tiered ? (
+                  <label className="flex items-center gap-2 text-xs text-ink-2">
                     <input
                       type="checkbox"
                       className="size-4 accent-[--color-accent]"
@@ -182,7 +211,11 @@ export function CouponGrid({
                     />
                     {t("Exclude for sub-jackpot")}
                   </label>
+                ) : (
+                  <span />
                 )}
+                {lockButton(f, picks, true)}
+                </div>
               </li>
             );
           })}
@@ -273,7 +306,12 @@ export function CouponGrid({
                     </>
                   )}
                 </td>
-                <td>{pickButtons(f, picks)}</td>
+                <td>
+                  <div className="flex items-center gap-1.5">
+                    {pickButtons(f, picks)}
+                    {lockButton(f, picks)}
+                  </div>
+                </td>
                 <td>
                   {formIsReal(f) ? (
                     <div className="space-y-1">

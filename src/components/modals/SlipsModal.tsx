@@ -4,6 +4,7 @@ import { exportBackup, loadBankroll, restoreBackup } from "../../lib/storage";
 import { copyText, download } from "../../lib/api";
 import type { Slip, StrategyRun } from "../../domain/types";
 import { RULES } from "../../domain/jackpot";
+import { whatsAppUrl } from "../../domain/export";
 import { STRATEGIES } from "../../domain/strategies";
 import { kes } from "../../lib/api";
 import { Modal } from "../ui/Modal";
@@ -217,6 +218,17 @@ export function SlipsModal({
                       >
                         {tr(copiedId === s.id ? "Copied" : "Copy split")}
                       </button>
+                    )}
+                    {s.shares && shareOf(s) < 1 && (
+                      <a
+                        className="btn btn-ghost h-7"
+                        href={whatsAppUrl(splitSummary(s, s.stake ?? slipStake(s)))}
+                        target="_blank"
+                        rel="noreferrer"
+                        title={tr("Send what each person pays to your WhatsApp group")}
+                      >
+                        WhatsApp
+                      </a>
                     )}
                     <button className="btn h-7" disabled={!sameCoupon} onClick={() => (onRestore(s), onClose())} title={sameCoupon ? undefined : tr("This slip belongs to another coupon")}>
                       {tr("Restore")}
