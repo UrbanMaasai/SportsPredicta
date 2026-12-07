@@ -40,6 +40,7 @@ const dialogs = {
   BudgetModal: () => import("./components/modals/BudgetModal"),
   HedgeModal: () => import("./components/modals/HedgeModal"),
   SimulatorModal: () => import("./components/modals/SimulatorModal"),
+  ReducedModal: () => import("./components/modals/ReducedModal"),
   BacktestModal: () => import("./components/modals/BacktestModal"),
   DriftModal: () => import("./components/modals/DriftModal"),
   MatchModal: () => import("./components/modals/MatchModal"),
@@ -54,6 +55,7 @@ const ExportModal = lazy(() => dialogs.ExportModal().then((m) => ({ default: m.E
 const BudgetModal = lazy(() => dialogs.BudgetModal().then((m) => ({ default: m.BudgetModal })));
 const HedgeModal = lazy(() => dialogs.HedgeModal().then((m) => ({ default: m.HedgeModal })));
 const SimulatorModal = lazy(() => dialogs.SimulatorModal().then((m) => ({ default: m.SimulatorModal })));
+const ReducedModal = lazy(() => dialogs.ReducedModal().then((m) => ({ default: m.ReducedModal })));
 const BacktestModal = lazy(() => dialogs.BacktestModal().then((m) => ({ default: m.BacktestModal })));
 const DriftModal = lazy(() => dialogs.DriftModal().then((m) => ({ default: m.DriftModal })));
 const MatchModal = lazy(() => dialogs.MatchModal().then((m) => ({ default: m.MatchModal })));
@@ -428,6 +430,7 @@ export default function App() {
                 onOpenMatch={(id) => modals.open("match", id)}
                 locked={locked}
                 onLock={actions.toggleLock}
+                notes={state.notes}
               />
             </section>
             <SlipPanel
@@ -492,6 +495,7 @@ export default function App() {
             current={selections}
           />}
         {modals.isOpen("hedge") && <HedgeModal open onClose={modals.close} fixtures={fixtures} rules={rules} onUse={(s) => actions.setSelections(s)} />}
+        {modals.isOpen("reduce") && <ReducedModal open onClose={modals.close} fixtures={fixtures} selections={selections} rules={rules} />}
         {modals.isOpen("simulate") && <SimulatorModal open onClose={modals.close} fixtures={fixtures} selections={selections} excluded={excluded} rules={rules} />}
         {modals.isOpen("backtest") && <BacktestModal open onClose={modals.close} kind={kind} />}
         {modals.isOpen("drift") && <DriftModal open onClose={modals.close} fixtures={fixtures} initialId={modals.fixtureId} />}
@@ -500,6 +504,8 @@ export default function App() {
             onClose={modals.close}
             fixture={fixtures.find((f) => f.id === modals.fixtureId)}
             picks={modals.fixtureId ? selections[modals.fixtureId] : undefined}
+            note={modals.fixtureId ? state.notes?.[modals.fixtureId] : undefined}
+            onNote={modals.fixtureId ? (text) => actions.setNote(modals.fixtureId!, text) : undefined}
           />}
         {modals.isOpen("portfolio") && (
           <PortfolioModal open onClose={modals.close} coupon={coupon} currentSelections={selections} slips={auth.slips} />

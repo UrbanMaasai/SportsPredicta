@@ -704,6 +704,38 @@ export const SW: Record<string, string> = {
   "Favourite kept: {pick} at {odds} is a {pct} chance, and no upset makes a strong enough case against it.":
     "Mpendwa anabaki: {pick} kwa {odds} ina nafasi ya {pct}, na hakuna mshtuko wenye hoja ya kutosha dhidi yake.",
 
+  // Notes
+  "Your note on leg {leg}: {note}": "Dokezo lako kwenye mechi {leg}: {note}",
+  "Your notes": "Madokezo yako",
+  "Team news, injuries, a tip from a friend… Saved on this device with the coupon.":
+    "Habari za timu, majeraha, ushauri wa rafiki… Huhifadhiwa kwenye kifaa hiki pamoja na kuponi.",
+
+  // Reduced system
+  Reduce: "Punguza",
+  "Reduced system": "Mfumo uliopunguzwa",
+  "Play fewer lines of your slip and still guarantee a bonus when every result is one of your picks.":
+    "Cheza mistari michache ya tiketi yako na bado uhakikishe bonasi kila tokeo likiwa mojawapo ya machaguo yako.",
+  "{name} pays only for all {n} correct, so a reduced system can't guarantee a prize. It would only lower your chance; play the full slip instead.":
+    "{name} hulipa tu kwa sahihi zote {n}, kwa hivyo mfumo uliopunguzwa hauwezi kuhakikisha zawadi. Ungepunguza nafasi yako tu; cheza tiketi kamili badala yake.",
+  "Add at least two double chances (set Doubles and Generate, or tap a second pick on a leg) to build a reduced system.":
+    "Ongeza angalau dabo mbili (weka Dabo na ubofye Tengeneza, au gusa chaguo la pili kwenye mechi) ili kujenga mfumo uliopunguzwa.",
+  Guarantee: "Uhakika",
+  "{tier}/{legs} guaranteed": "{tier}/{legs} imehakikishwa",
+  Saving: "Akiba",
+  "If every result is one of your picks, at least one line has {tier} or more correct. Single picks still have to be right.":
+    "Kila tokeo likiwa mojawapo ya machaguo yako, angalau mstari mmoja una sahihi {tier} au zaidi. Machaguo ya mechi moja bado lazima yawe sahihi.",
+  "Full slip": "Tiketi kamili",
+  Reduced: "Iliyopunguzwa",
+  "Chance of reaching each tier, as 1 in N": "Nafasi ya kufikia kila kiwango, kama 1 kati ya N",
+  "Chances use the form-adjusted model and count the best line on each tier. The full jackpot is less likely with fewer lines; the bonus tiers are where a reduced system holds up.":
+    "Nafasi zinatumia modeli iliyorekebishwa kwa fomu na kuhesabu mstari bora kwa kila kiwango. Jackpot kamili haiwezekani sana ukiwa na mistari michache; viwango vya bonasi ndipo mfumo uliopunguzwa unapofanya vizuri.",
+  "Send each code to {code}": "Tuma kila msimbo kwa {code}",
+  "Copy codes": "Nakili misimbo",
+  "{name}: reduced system, {n} lines ({cost}), guarantees {tier}/{legs} if every result is one of the picks.":
+    "{name}: mfumo uliopunguzwa, mistari {n} ({cost}), unahakikisha {tier}/{legs} kila tokeo likiwa mojawapo ya machaguo.",
+  "Each code is its own ticket. Saved slips and Bankroll track the full slip, so record reduced tickets by hand if you play them.":
+    "Kila msimbo ni tiketi yake. Tiketi zilizohifadhiwa na Bajeti hufuatilia tiketi kamili, kwa hivyo rekodi tiketi zilizopunguzwa kwa mkono ukizicheza.",
+
   // Charts
   Attack: "Mashambulizi",
   Defence: "Ulinzi",

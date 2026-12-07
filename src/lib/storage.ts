@@ -16,6 +16,8 @@ export interface KindState {
   doubles: number;
   /** Legs whose picks you locked: Generate, the budget optimiser and other tools leave them as they are. */
   locked?: string[];
+  /** Your own notes per leg (fixture id → text), kept with the coupon. */
+  notes?: Record<string, string>;
 }
 
 export interface Session {

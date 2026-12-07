@@ -38,6 +38,7 @@ export function CouponGrid({
   onOpenMatch,
   locked = [],
   onLock,
+  notes = {},
 }: {
   fixtures: Fixture[];
   selections: Selections;
@@ -49,6 +50,8 @@ export function CouponGrid({
   /** Legs whose picks are locked against Generate and the tools. */
   locked?: string[];
   onLock?: (id: string) => void;
+  /** Your notes per leg; shown under the teams (open the match to edit). */
+  notes?: Record<string, string>;
 }) {
   const t = useT();
   const lang = useLang();
@@ -124,6 +127,19 @@ export function CouponGrid({
       </button>
     );
   };
+  const noteLine = (f: Fixture) =>
+    notes[f.id] ? (
+      <button
+        type="button"
+        className="mt-0.5 block max-w-[260px] truncate text-left text-xs text-ink-2 hover:underline"
+        title={notes[f.id]}
+        onClick={() => onOpenMatch(f.id)}
+        aria-label={t("Your note on leg {leg}: {note}", { leg: f.leg, note: notes[f.id] })}
+      >
+        <span aria-hidden>✎ </span>
+        {notes[f.id]}
+      </button>
+    ) : null;
   const slumpToggle = (
     <button
       type="button"
@@ -197,6 +213,7 @@ export function CouponGrid({
                     </span>
                   )}
                 </p>
+                {notes[f.id] && <div className="-mt-1 mb-2">{noteLine(f)}</div>}
                 {pickButtons(f, picks, true)}
                 <div className="mt-2 flex items-center justify-between gap-2">
                 {tiered ? (
@@ -288,6 +305,7 @@ export function CouponGrid({
                       </span>
                     )}
                   </p>
+                  {noteLine(f)}
                 </td>
                 <td className="whitespace-nowrap">
                   {f.kickoffEstimated ? (

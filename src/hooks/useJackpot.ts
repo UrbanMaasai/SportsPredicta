@@ -9,6 +9,9 @@ import { isFixture, loadOddsHistory, loadSession, rememberCoupon, saveOddsHistor
 
 export type View = "coupon" | "compare" | "consensus" | "insights";
 
+/** Longest note kept per leg. */
+export const MAX_NOTE = 500;
+
 /** The part of a jackpot's state that undo/redo restores. */
 type Snap = Pick<KindState, "selections" | "excluded" | "strategy" | "doubles" | "locked">;
 const snap = (s: KindState): Snap => ({ selections: s.selections, excluded: s.excluded, strategy: s.strategy, doubles: s.doubles, locked: s.locked ?? [] });
@@ -51,7 +54,9 @@ export function isUsableKindState(s: unknown, kind: JackpotKind): s is KindState
     (k.strategy === "custom" || k.strategy === "favorites" || k.strategy === "balanced" || k.strategy === "bold") &&
     typeof k.doubles === "number" &&
     Number.isFinite(k.doubles) &&
-    (k.locked === undefined || (Array.isArray(k.locked) && k.locked.every((x) => typeof x === "string")))
+    (k.locked === undefined || (Array.isArray(k.locked) && k.locked.every((x) => typeof x === "string"))) &&
+    (k.notes === undefined ||
+      (typeof k.notes === "object" && k.notes !== null && !Array.isArray(k.notes) && Object.values(k.notes).every((x) => typeof x === "string")))
   );
 }
 
@@ -158,6 +163,15 @@ export function useJackpot() {
           return s.selections[fixtureId]?.length ? { ...s, locked: [...cur, fixtureId] } : s;
         }),
       unlockAll: () => edit((s) => ({ ...s, locked: [] })),
+      /** Save your note on a leg (not part of undo; an empty note is removed). */
+      setNote: (fixtureId: string, text: string) =>
+        edit((s) => {
+          const notes = { ...(s.notes ?? {}) };
+          const clean = text.slice(0, MAX_NOTE);
+          if (clean.trim()) notes[fixtureId] = clean;
+          else delete notes[fixtureId];
+          return { ...s, notes };
+        }),
       toggleExclude: (fixtureId: string) =>
         edit((s) => ({
           ...s,
