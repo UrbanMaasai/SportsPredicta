@@ -21,12 +21,15 @@ export function ReducedModal({
   fixtures,
   selections,
   rules,
+  onSave,
 }: {
   open: boolean;
   onClose: () => void;
   fixtures: Fixture[];
   selections: Selections;
   rules: JackpotRules;
+  /** Save these lines as a slip (so it can be marked placed, counted in Bankroll and graded in Results). */
+  onSave?: (lines: string[], guaranteed: number) => void;
 }) {
   const t = useT();
   const lowest = rules.subTiers.length ? Math.min(...rules.subTiers) : rules.legs;
@@ -37,6 +40,7 @@ export function ReducedModal({
   const r = radii.includes(radius) ? radius : radii[0];
   const system = useMemo(() => (r ? reduceSlip(selections, fixtures, rules, r) : null), [selections, fixtures, rules, r]);
   const [copied, setCopied] = useState(false);
+  const [saved, setSaved] = useState(false);
   const codes = system ? system.lines.map((line) => `${rules.smsPrefix}#${line.join("")}`) : [];
 
   const body = () => {
@@ -64,7 +68,7 @@ export function ReducedModal({
           <Segmented
             label={t("Guarantee")}
             value={String(r)}
-            onChange={(v) => setRadius(Number(v))}
+            onChange={(v) => (setRadius(Number(v)), setSaved(false))}
             options={radii.map((x) => ({ value: String(x), label: t("{tier}/{legs} guaranteed", { tier: rules.legs - x, legs: rules.legs }) }))}
           />
         )}
@@ -143,9 +147,21 @@ export function ReducedModal({
             >
               WhatsApp
             </a>
+            {onSave && (
+              <button
+                className="btn"
+                disabled={saved}
+                onClick={() => {
+                  onSave(system.lines.map((l) => l.join("")), system.guaranteed);
+                  setSaved(true);
+                }}
+              >
+                {t(saved ? "Saved to Slips" : "Save as slip")}
+              </button>
+            )}
           </div>
           <p className="meta mt-2">
-            {t("Each code is its own ticket. Saved slips and Bankroll track the full slip, so record reduced tickets by hand if you play them.")}
+            {t("Each code is its own ticket. Save the system as a slip to mark it placed: Bankroll then counts only these lines, and Results grades them.")}
           </p>
         </section>
       </div>

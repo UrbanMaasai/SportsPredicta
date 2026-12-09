@@ -42,12 +42,35 @@ export function correctDistribution(selections: Selections, fixtures: Fixture[],
   return poly;
 }
 
-export function gradeSlip(selections: Selections, fixtures: Fixture[], results: Results, rules: JackpotRules): SlipGrade {
+/** Correct-pick distribution over explicit lines (a reduced system): index k = lines with k correct. */
+function linesDistribution(lines: string[], fixtures: Fixture[], results: Results): number[] {
+  const dist = new Array(fixtures.length + 1).fill(0);
+  for (const line of lines) dist[fixtures.filter((f, i) => results[f.id] && line[i] === results[f.id]).length]++;
+  return dist;
+}
+
+/**
+ * Grade a slip against the results entered so far. With `lines` (a reduced system) only those lines count:
+ * `correct` is the best line's, and `missed` are the legs that line got wrong.
+ */
+export function gradeSlip(selections: Selections, fixtures: Fixture[], results: Results, rules: JackpotRules, lines?: string[]): SlipGrade {
+  const tiers = [rules.legs, ...rules.subTiers].sort((a, b) => b - a);
+  if (lines?.length) {
+    const decided = fixtures.filter((f) => results[f.id]).length;
+    const dist = linesDistribution(lines, fixtures, results);
+    const best = lines.reduce((b, line) => {
+      const ok = fixtures.filter((f, i) => results[f.id] && line[i] === results[f.id]).length;
+      return ok > b.ok ? { ok, line } : b;
+    }, { ok: -1, line: lines[0] });
+    const missed = fixtures.filter((f, i) => results[f.id] && best.line[i] !== results[f.id]).map((f) => f.id);
+    const linesAtTier: Record<number, number> = {};
+    for (const t of tiers) linesAtTier[t] = dist.slice(t).reduce((s, n) => s + n, 0);
+    return { decided, total: fixtures.length, correct: best.ok, tierHit: tiers.find((t) => best.ok >= t) ?? null, linesAtTier, missed };
+  }
   const decided = fixtures.filter((f) => results[f.id]).length;
   const missed = fixtures.filter((f) => results[f.id] && !(selections[f.id] ?? []).includes(results[f.id])).map((f) => f.id);
   const correct = decided - missed.length;
   const dist = correctDistribution(selections, fixtures, results);
-  const tiers = [rules.legs, ...rules.subTiers].sort((a, b) => b - a);
   const linesAtTier: Record<number, number> = {};
   for (const t of tiers) linesAtTier[t] = dist.slice(t).reduce((s, n) => s + n, 0);
   return { decided, total: fixtures.length, correct, tierHit: tiers.find((t) => correct >= t) ?? null, linesAtTier, missed };

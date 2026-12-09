@@ -79,7 +79,7 @@ export function SlipsModal({
         ) : (
           <ul className="divide-y divide-line rounded-md border border-line">
             {slips.map((s) => {
-              const lines = Object.values(s.selections).reduce((a, p) => a * p.length, 1);
+              const lines = s.lines?.length ?? Object.values(s.selections).reduce((a, p) => a * p.length, 1);
               const sameCoupon = s.couponId === currentCouponId;
               return (
                 <li key={s.id} className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
@@ -91,6 +91,12 @@ export function SlipsModal({
                       {s.strategy === "custom" ? tr("Custom") : STRATEGIES[s.strategy] ? tr(STRATEGIES[s.strategy].label) : s.strategy}
                       <span className="sep" />
                       {plural(lines, "{n} line", "{n} lines")}
+                      {s.lines && (
+                        <>
+                          <span className="sep" />
+                          <span className="whitespace-nowrap text-accent-ink">{tr("Reduced system")}</span>
+                        </>
+                      )}
                       <span className="sep" />
                       <span className="num">{when(s.updatedAt)}</span>
                       {!sameCoupon && (

@@ -12,8 +12,9 @@ export function slipWinnings(
   results: Results,
   rules: JackpotRules,
   payouts: Record<number, number>,
+  lines?: string[],
 ): number {
-  const g = gradeSlip(selections, fixtures, results, rules);
+  const g = gradeSlip(selections, fixtures, results, rules, lines);
   const tiers = [rules.legs, ...rules.subTiers].sort((a, b) => b - a);
   let won = 0;
   tiers.forEach((t, i) => {
@@ -23,9 +24,10 @@ export function slipWinnings(
   return won;
 }
 
-/** Stake for a slip at the jackpot's price per line. */
-export function slipStake(slip: Pick<Slip, "kind" | "selections">, fixtures?: Fixture[]): number {
+/** Stake for a slip at the jackpot's price per line (a reduced system pays only for the lines it plays). */
+export function slipStake(slip: Pick<Slip, "kind" | "selections" | "lines">, fixtures?: Fixture[]): number {
   const rules = RULES[slip.kind];
+  if (slip.lines?.length) return slip.lines.length * rules.stake;
   const lines = fixtures
     ? combinations(slip.selections, fixtures)
     : Object.values(slip.selections).reduce((a, p) => a * Math.max(1, p.length), 1);
@@ -101,8 +103,8 @@ export function buildLedger(slips: Slip[], rounds: Record<string, SettlementRoun
       let won = 0;
       let payoutMissing = false;
       if (round && settled) {
-        won = slipWinnings(s.selections, round.fixtures, round.results, rules, round.payouts);
-        const g = gradeSlip(s.selections, round.fixtures, round.results, rules);
+        won = slipWinnings(s.selections, round.fixtures, round.results, rules, round.payouts, s.lines);
+        const g = gradeSlip(s.selections, round.fixtures, round.results, rules, s.lines);
         payoutMissing = g.tierHit !== null && !(round.payouts[g.tierHit] > 0);
       }
       const share = shareOf(s);

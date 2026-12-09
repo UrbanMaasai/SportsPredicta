@@ -81,3 +81,36 @@ describe("reduced slips", () => {
     expect(reduceSlip(empty, fixtures, RULES.MJP17, 1)).toBeNull();
   });
 });
+
+describe("reduced systems as slips", () => {
+  const fixtures = sampleCoupon("MJP17", new Date("2030-01-01T00:00:00Z")).fixtures;
+  const sel = buildStrategy("balanced", fixtures, 7);
+  const system = reduceSlip(sel, fixtures, RULES.MJP17, 1)!;
+  const lines = system.lines.map((l) => l.join(""));
+
+  it("grades only the lines played, and pays each line its best tier", async () => {
+    const { gradeSlip } = await import("./results");
+    const { slipWinnings, slipStake, buildLedger } = await import("./bankroll");
+    // Results: every leg lands on the first pick, except one double leg on its second pick. A line exists
+    // within one miss of this, so the reduced ticket must reach at least 16/17.
+    const open = fixtures.filter((f) => sel[f.id].length > 1);
+    const results = Object.fromEntries(fixtures.map((f) => [f.id, sel[f.id][f.id === open[0].id ? 1 : 0]]));
+    const full = gradeSlip(sel, fixtures, results, RULES.MJP17);
+    const reduced = gradeSlip(sel, fixtures, results, RULES.MJP17, lines);
+    expect(full.correct).toBe(17);
+    expect(reduced.correct).toBeGreaterThanOrEqual(16);
+    expect(reduced.missed.length).toBe(17 - reduced.correct);
+    expect(reduced.linesAtTier[13]).toBeLessThanOrEqual(16);
+    // Winnings: each line counted once at its highest tier.
+    const payouts = { 17: 1_000_000, 16: 10_000, 15: 1_000, 14: 100, 13: 10 };
+    const perLine = lines.map((l) => fixtures.filter((f, i) => l[i] === results[f.id]).length);
+    const expected = perLine.reduce((s, k) => s + (k >= 13 ? payouts[Math.min(17, k) as 13] : 0), 0);
+    expect(slipWinnings(sel, fixtures, results, RULES.MJP17, payouts, lines)).toBe(expected);
+    // Stake counts only the lines played; the ledger uses it.
+    const slip = { id: "r", kind: "MJP17" as const, couponId: "c", name: "R", strategy: "balanced" as const, selections: sel, excluded: [], lines, createdAt: "", updatedAt: "", placedAt: "2030-01-01T00:00:00Z" };
+    expect(slipStake(slip)).toBe(16 * 99);
+    const [entry] = buildLedger([slip], { c: { fixtures, results, payouts } });
+    expect(entry.ticketStake).toBe(16 * 99);
+    expect(entry.won).toBe(expected);
+  });
+});

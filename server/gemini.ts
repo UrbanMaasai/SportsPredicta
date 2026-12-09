@@ -264,3 +264,34 @@ export async function fetchOdds(
     sources: safeSources(chunks.map((c) => ({ title: c.web?.title, uri: c.web?.uri }))),
   };
 }
+
+/**
+ * This week's advertised prize pools: the jackpot and each bonus tier SportPesa shows for the upcoming draw,
+ * via Google Search grounding. Returned raw; the client checks the amounts before using them.
+ */
+export async function fetchPrizePools(
+  kind: JackpotKind,
+  now = new Date(),
+): Promise<{ pools: Record<string, number>; sources: { title: string; uri: string }[] }> {
+  const r = RULES[kind];
+  const tiers = [r.legs, ...r.subTiers].join(", ");
+  const prompt = [
+    `Today is ${now.toISOString().slice(0, 10)} (Africa/Nairobi). Find the prize amounts SportPesa Kenya advertises for the next, upcoming draw of ${describe(kind)}.`,
+    `Give the total prize pool in KES for each of these tiers (number of correct predictions): ${tiers}.`,
+    "Use SportPesa's own jackpot page first; news or tips sites quoting the same draw are acceptable. Only include an amount you actually found for this draw. Never estimate or reuse an old draw.",
+    'Respond with ONLY JSON: {"pools":{"17":419000000,"16":12500000}}',
+  ].join("\n");
+  const res = await generate({ contents: prompt, config: { tools: [{ googleSearch: {} }], temperature: 0 } });
+  const text = res.text ?? "";
+  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
+  const body = fenced ? fenced[1] : text;
+  const start = body.indexOf("{");
+  const end = body.lastIndexOf("}");
+  if (start < 0 || end <= start) throw new Error("Model response did not contain JSON.");
+  const parsed = JSON.parse(body.slice(start, end + 1)) as { pools?: Record<string, number> };
+  const chunks = res.candidates?.[0]?.groundingMetadata?.groundingChunks ?? [];
+  return {
+    pools: parsed.pools && typeof parsed.pools === "object" && !Array.isArray(parsed.pools) ? parsed.pools : {},
+    sources: safeSources(chunks.map((c) => ({ title: c.web?.title, uri: c.web?.uri }))),
+  };
+}

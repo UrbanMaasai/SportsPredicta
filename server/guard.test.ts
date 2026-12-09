@@ -49,6 +49,22 @@ describe("API protection", () => {
     expect(scrapeLive).toHaveBeenCalledTimes(3);
   });
 
+  it("looks up prize pools, caches them per jackpot, and never caches an empty answer", async () => {
+    const fetchPrizePools = vi.fn(async (kind: string) => ({
+      pools: (kind === "MJP17" ? { "17": 420_000_000 } : {}) as Record<string, number>,
+      sources: [] as { title: string; uri: string }[],
+    }));
+    const post = await start({ fetchPrizePools, rateLimitPerMinute: 100 });
+    expect((await post("/fixtures/prizes", { kind: "nope" })).status).toBe(400);
+    const first = await post("/fixtures/prizes", { kind: "MJP17" });
+    expect(first.headers.get("x-cache")).toBe("MISS");
+    expect(await first.json()).toEqual({ pools: { "17": 420_000_000 }, sources: [] });
+    expect((await post("/fixtures/prizes", { kind: "MJP17" })).headers.get("x-cache")).toBe("HIT");
+    await post("/fixtures/prizes", { kind: "MID13" });
+    await post("/fixtures/prizes", { kind: "MID13" });
+    expect(fetchPrizePools).toHaveBeenCalledTimes(3);
+  });
+
   it("does not cache empty results", async () => {
     const scrapeLive = vi.fn(async () => ({ fixtures: [], sources: [] }));
     const post = await start({ scrapeLive, rateLimitPerMinute: 100 });

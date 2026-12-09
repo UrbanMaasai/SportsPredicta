@@ -221,7 +221,8 @@ export interface RestoreSummary {
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isSlip = (v: unknown): v is Slip =>
   isObj(v) && typeof v.id === "string" && (v.kind === "MJP17" || v.kind === "MID13") && typeof v.couponId === "string" && isObj(v.selections) && typeof v.updatedAt === "string" &&
-  Object.values(v.selections).every((p) => Array.isArray(p) && p.every((o) => o === "1" || o === "X" || o === "2"));
+  Object.values(v.selections).every((p) => Array.isArray(p) && p.every((o) => o === "1" || o === "X" || o === "2")) &&
+  (v.lines === undefined || (Array.isArray(v.lines) && v.lines.length > 0 && v.lines.every((l) => typeof l === "string" && /^[1X2]+$/.test(l))));
 const isRun = (v: unknown): v is StrategyRun => isObj(v) && typeof v.id === "string" && typeof v.at === "string" && typeof v.strategy === "string";
 const isPrice = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n > 1;
 /** A stored fixture must have the fields the screens format: text names and kickoff, numeric odds, list-shaped form. */

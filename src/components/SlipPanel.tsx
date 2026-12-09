@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
 import type { Coupon, Selections } from "../domain/types";
 import type { JackpotRules, PrizeTable } from "../domain/jackpot";
-import { combinations, countByPicks, targetTier, tierPlans, ticketCost, validateSlip } from "../domain/jackpot";
+import { combinations, countByPicks, targetTier, tierPlans, ticketCost, validateSlip, checkPrizeLookup } from "../domain/jackpot";
 import { couponHealth } from "../domain/health";
+import { safeSources } from "../domain/parser";
 import { formatSms, SMS_SHORTCODE } from "../domain/export";
-import { copyText, kes, kesCompact } from "../lib/api";
+import { copyText, kes, kesCompact, api } from "../lib/api";
 import { translate, translateMessage, useLang, useT } from "../i18n";
 
 function oneIn(p: number): string {
@@ -47,6 +48,33 @@ export function SlipPanel({
   const tiered = rules.subTiers.length > 0;
   const [copied, setCopied] = useState(false);
   const [editPools, setEditPools] = useState(false);
+  const [poolsBusy, setPoolsBusy] = useState(false);
+  const [poolsNote, setPoolsNote] = useState<{ text: string; ok: boolean; sources?: { title: string; uri: string }[] } | null>(null);
+  /** Look up this draw's advertised pools and fill the tiers found; the rest keep your figures. */
+  const findPools = async () => {
+    setPoolsBusy(true);
+    setPoolsNote(null);
+    try {
+      const r = await api.prizes(rules.kind);
+      const found = checkPrizeLookup(r.pools, rules);
+      if (found.tiers.length === 0) {
+        setPoolsNote({ text: translate("No prize amounts found for this draw yet. Try again later, or enter them from the SportPesa app."), ok: false, sources: safeSources(r.sources) });
+      } else {
+        onPrizes({ pools: { ...prizes.pools, ...found.pools } });
+        setPoolsNote({
+          text: translate("Updated {tiers}. Check the amounts against SportPesa before relying on them.", {
+            tiers: found.tiers.map((x) => `${x}/${rules.legs}`).join(", "),
+          }),
+          ok: true,
+          sources: safeSources(r.sources),
+        });
+      }
+    } catch (e) {
+      setPoolsNote({ text: translateMessage((e as Error).message), ok: false });
+    } finally {
+      setPoolsBusy(false);
+    }
+  };
   const [name, setName] = useState("");
   const t = useT();
   const lang = useLang();
@@ -116,10 +144,32 @@ export function SlipPanel({
       <section className="panel" aria-label={t("Prize tiers")}>
         <div className="panel-h">
           <span>{tiered ? t("Tiers") : t("Prize pool")}</span>
-          <button className="text-xs font-medium text-accent-ink hover:underline" onClick={() => setEditPools((v) => !v)}>
-            {editPools ? t("Done") : t("Edit pools")}
-          </button>
+          <span className="flex items-center gap-3">
+            <button className="text-xs font-medium text-accent-ink hover:underline disabled:opacity-50" onClick={findPools} disabled={poolsBusy}>
+              {poolsBusy ? t("Searching…") : t("Find this week's pools")}
+            </button>
+            <button className="text-xs font-medium text-accent-ink hover:underline" onClick={() => setEditPools((v) => !v)}>
+              {editPools ? t("Done") : t("Edit pools")}
+            </button>
+          </span>
         </div>
+        {poolsNote && (
+          <p className={`border-b border-line px-4 py-2 text-xs ${poolsNote.ok ? "text-good" : "text-warn"}`} role="status">
+            {poolsNote.text}
+            {poolsNote.sources && poolsNote.sources.length > 0 && (
+              <span className="meta mt-0.5 block">
+                {t("Sources:")}{" "}
+                {poolsNote.sources.slice(0, 2).map((x, i) => (
+                  <span key={x.uri} className={i ? "sep" : undefined}>
+                    <a className="underline" href={x.uri} target="_blank" rel="noreferrer">
+                      {x.title || new URL(x.uri).hostname}
+                    </a>
+                  </span>
+                ))}
+              </span>
+            )}
+          </p>
+        )}
         <table className="w-full text-sm">
           <thead>
             <tr className="meta text-left">

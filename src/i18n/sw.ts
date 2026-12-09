@@ -733,8 +733,18 @@ export const SW: Record<string, string> = {
   "Copy codes": "Nakili misimbo",
   "{name}: reduced system, {n} lines ({cost}), guarantees {tier}/{legs} if every result is one of the picks.":
     "{name}: mfumo uliopunguzwa, mistari {n} ({cost}), unahakikisha {tier}/{legs} kila tokeo likiwa mojawapo ya machaguo.",
-  "Each code is its own ticket. Saved slips and Bankroll track the full slip, so record reduced tickets by hand if you play them.":
-    "Kila msimbo ni tiketi yake. Tiketi zilizohifadhiwa na Bajeti hufuatilia tiketi kamili, kwa hivyo rekodi tiketi zilizopunguzwa kwa mkono ukizicheza.",
+  "Each code is its own ticket. Save the system as a slip to mark it placed: Bankroll then counts only these lines, and Results grades them.":
+    "Kila msimbo ni tiketi yake. Hifadhi mfumo kama tiketi ili kuweka alama imewekwa: Bajeti itahesabu mistari hii tu, na Matokeo yataipima.",
+  "Save as slip": "Hifadhi kama tiketi",
+  "Saved to Slips": "Imehifadhiwa kwenye Tiketi",
+  "Reduced {tier}/{legs} · {n} lines": "Iliyopunguzwa {tier}/{legs} · mistari {n}",
+
+  // Prize pool lookup
+  "Find this week's pools": "Tafuta zawadi za wiki hii",
+  "No prize amounts found for this draw yet. Try again later, or enter them from the SportPesa app.":
+    "Bado hakuna kiasi cha zawadi kilichopatikana kwa droo hii. Jaribu tena baadaye, au ziingize kutoka programu ya SportPesa.",
+  "Updated {tiers}. Check the amounts against SportPesa before relying on them.":
+    "Zimesasishwa {tiers}. Linganisha kiasi na SportPesa kabla ya kukitegemea.",
 
   // Charts
   Attack: "Mashambulizi",
