@@ -27,7 +27,8 @@ export function PortfolioModal({
   const candidates: PortfolioSlip[] = useMemo(
     () => [
       { key: "current", name: t("Current slip"), selections: currentSelections },
-      ...slips.filter((s) => s.couponId === coupon.id).map((s) => ({ key: s.id, name: s.name, selections: s.selections })),
+      // Reduced systems play only some lines, which the portfolio maths (whole slips) doesn't model; leave them out.
+      ...slips.filter((s) => s.couponId === coupon.id && !s.lines).map((s) => ({ key: s.id, name: s.name, selections: s.selections })),
     ],
     [slips, coupon.id, currentSelections],
   );

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "../App";
 import { RemindersModal } from "./modals/RemindersModal";
@@ -45,7 +45,8 @@ describe("automatic helpers in the app", () => {
     render(<App />);
     expect(await screen.findByText(/Midweek Jackpot: all results are in/)).toBeInTheDocument();
     expect(Object.keys(loadRounds()["auto-1"].results)).toHaveLength(13);
-    expect(JSON.parse(localStorage.getItem("sp.automation.v1")!).lastResults["auto-1"]).toBeTruthy();
+    // The notice shows as soon as the lookup reports back; the last-checked time is saved just after.
+    await waitFor(() => expect(JSON.parse(localStorage.getItem("sp.automation.v1")!).lastResults["auto-1"]).toBeTruthy());
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 

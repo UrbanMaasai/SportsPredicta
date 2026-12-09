@@ -67,6 +67,11 @@ export interface Slip {
   stake?: number;
   /** Group play: the ticket was split into `total` equal shares, of which `mine` are yours. Absent = all yours. */
   shares?: { total: number; mine: number };
+  /**
+   * Reduced system: the lines actually played, each one pick per leg in fixture order ("1X2…"). Absent = every
+   * combination of `selections`. Strings, not nested arrays, because Firestore can't store arrays of arrays.
+   */
+  lines?: string[];
 }
 
 /** One run of the strategy generator, kept as history. */

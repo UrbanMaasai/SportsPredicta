@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ReducedModal } from "./modals/ReducedModal";
 import { RULES } from "../domain/jackpot";
@@ -33,5 +33,27 @@ describe("reduced system dialog", () => {
     const mid = sampleCoupon("MID13", now).fixtures;
     render(<ReducedModal open onClose={vi.fn()} fixtures={mid} selections={buildStrategy("balanced", mid, 5)} rules={RULES.MID13} />);
     expect(screen.getByText(/pays only for all 13 correct/)).toBeInTheDocument();
+  });
+});
+
+describe("saving a reduced system", () => {
+  it("saves it as a slip that costs only its lines when marked placed", async () => {
+    const { default: App } = await import("../App");
+    localStorage.clear();
+    render(<App />);
+    const doubles = screen.getAllByRole("spinbutton")[0];
+    await userEvent.clear(doubles);
+    await userEvent.type(doubles, "7");
+    await userEvent.click(screen.getByRole("button", { name: "Generate" }));
+    await userEvent.click(screen.getByRole("button", { name: "Reduce" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Save as slip" }));
+    expect(screen.getByRole("button", { name: "Saved to Slips" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    await userEvent.click(screen.getAllByRole("button", { name: "Slips" })[0]);
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText("Reduced 16/17 · 16 lines")).toBeInTheDocument();
+    expect(within(dialog).getByText("Reduced system")).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Mark placed" }));
+    expect(within(dialog).getByText("Placed · KES 1,584")).toBeInTheDocument();
   });
 });

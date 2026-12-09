@@ -167,6 +167,28 @@ export const DEFAULT_PRIZES: Record<JackpotKind, PrizeTable> = {
   MID13: { pools: { 13: 15_000_000 } },
 };
 
+/** Plausible range for an advertised pool, in KES (filters out misread numbers such as "12.5" for 12.5 million). */
+const POOL_MIN = 10_000;
+const POOL_MAX = 5_000_000_000;
+
+/**
+ * Keep only usable amounts from a prize-pool lookup: tiers this jackpot has, whole KES within a plausible range,
+ * and never a bonus tier larger than a higher tier. Returns the pools found and which tiers they cover.
+ */
+export function checkPrizeLookup(raw: unknown, rules: JackpotRules): { pools: Record<number, number>; tiers: number[] } {
+  const src = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  const pools: Record<number, number> = {};
+  for (const tier of [rules.legs, ...rules.subTiers].sort((a, b) => b - a)) {
+    const v = Number(src[String(tier)]);
+    if (!Number.isFinite(v) || v < POOL_MIN || v > POOL_MAX) continue;
+    // A bonus pool bigger than the tier above it is a misread; skip it.
+    const above = Object.entries(pools).filter(([t]) => Number(t) > tier).map(([, p]) => p);
+    if (above.some((p) => v > p)) continue;
+    pools[tier] = Math.round(v);
+  }
+  return { pools, tiers: Object.keys(pools).map(Number).sort((a, b) => b - a) };
+}
+
 export interface TierPlan {
   tier: number;
   excludedCount: number;

@@ -22,6 +22,7 @@ export interface ApiDeps {
   parseTextAI: typeof gemini.parseTextAI;
   fetchResults: typeof gemini.fetchResults;
   fetchOdds: typeof gemini.fetchOdds;
+  fetchPrizePools: typeof gemini.fetchPrizePools;
   geminiConfigured: () => boolean;
   now: () => number;
   /** Requests per client per minute to the fixture endpoints (all of which may call Gemini). */
@@ -38,6 +39,7 @@ const DEFAULT_DEPS: ApiDeps = {
   parseTextAI: gemini.parseTextAI,
   fetchResults: gemini.fetchResults,
   fetchOdds: gemini.fetchOdds,
+  fetchPrizePools: gemini.fetchPrizePools,
   geminiConfigured: gemini.geminiConfigured,
   now: Date.now,
   rateLimitPerMinute: Number(process.env.API_RATE_LIMIT_PER_MIN ?? 20),
@@ -50,7 +52,9 @@ export const MAX_PASTE_CHARS = 20_000;
 
 export function createApi(overrides: Partial<ApiDeps> = {}) {
   const deps = { ...DEFAULT_DEPS, ...overrides };
-  const { scrapeLive, ocrCoupon, parseTextAI, fetchResults, fetchOdds, geminiConfigured } = deps;
+  const { scrapeLive, ocrCoupon, parseTextAI, fetchResults, fetchOdds, fetchPrizePools, geminiConfigured } = deps;
+  // Pools change at most a few times a week (they grow as tickets are sold); an hour is fresh enough.
+  const prizesCache = new TtlCache<Awaited<ReturnType<typeof gemini.fetchPrizePools>>>(60 * 60_000, deps.now);
   const resultsCache = new TtlCache<Awaited<ReturnType<typeof gemini.fetchResults>>>(deps.liveCacheMs, deps.now);
   const liveCache = new TtlCache<Awaited<ReturnType<typeof gemini.scrapeLive>>>(deps.liveCacheMs, deps.now);
   const timed = <T>(p: Promise<T>) => withTimeout(p, deps.upstreamTimeoutMs, "Gemini");
@@ -111,6 +115,24 @@ export function createApi(overrides: Partial<ApiDeps> = {}) {
       const local = parseCouponText(text);
       if (local.length > 0 || !geminiConfigured()) return res.json({ fixtures: local, engine: "local" });
       res.json({ fixtures: await timed(parseTextAI(text)), engine: "gemini" });
+    }),
+  );
+
+  api.post(
+    "/fixtures/prizes",
+    wrap(async (req, res) => {
+      const kind = req.body?.kind;
+      if (!isKind(kind)) return res.status(400).json({ error: "kind must be MJP17 or MID13" });
+      const cached = req.body?.refresh ? null : prizesCache.get(kind);
+      if (cached) {
+        res.setHeader("X-Cache", "HIT");
+        return res.json(cached.value);
+      }
+      const result = await timed(fetchPrizePools(kind));
+      // An empty answer is not worth keeping: the next click should search again.
+      if (Object.keys(result.pools).length > 0) prizesCache.set(kind, result);
+      res.setHeader("X-Cache", "MISS");
+      res.json(result);
     }),
   );
 

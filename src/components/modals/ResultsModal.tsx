@@ -15,6 +15,8 @@ interface GradedRow {
   key: string;
   name: string;
   selections: Selections;
+  /** Reduced system: the lines played. */
+  lines?: string[];
 }
 
 export function ResultsModal({
@@ -102,7 +104,7 @@ export function ResultsModal({
     if (!round) return [];
     const list: GradedRow[] = slips
       .filter((s) => s.couponId === round.coupon.id)
-      .map((s) => ({ key: s.id, name: s.name, selections: s.selections }));
+      .map((s) => ({ key: s.id, name: s.name, selections: s.selections, lines: s.lines }));
     if (round.coupon.id === current.id) list.unshift({ key: "current", name: translate("Current slip"), selections: currentSelections });
     return list;
   }, [round, slips, current.id, currentSelections]);
@@ -293,8 +295,8 @@ export function ResultsModal({
                 </thead>
                 <tbody>
                   {rows.map((r) => {
-                    const g = gradeSlip(r.selections, round.coupon.fixtures, round.results, rules);
-                    const won = slipWinnings(r.selections, round.coupon.fixtures, round.results, rules, round.payouts);
+                    const g = gradeSlip(r.selections, round.coupon.fixtures, round.results, rules, r.lines);
+                    const won = slipWinnings(r.selections, round.coupon.fixtures, round.results, rules, round.payouts, r.lines);
                     const settled = g.decided === g.total;
                     return (
                       <tr key={r.key}>

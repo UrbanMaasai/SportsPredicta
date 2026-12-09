@@ -222,6 +222,14 @@ export default function App() {
     setNotice(auth.user ? t("Saved “{name}” to your account.", { name }) : t("Saved “{name}” on this device.", { name }));
   };
 
+  /** Save a reduced system as its own slip: the current picks plus the lines actually played. */
+  const saveReduced = (lines: string[], guaranteed: number) => {
+    const at = new Date().toISOString();
+    const name = t("Reduced {tier}/{legs} · {n} lines", { tier: guaranteed, legs: rules.legs, n: lines.length });
+    auth.save({ id: crypto.randomUUID(), kind, couponId: coupon.id, name, strategy, selections, excluded, lines, createdAt: at, updatedAt: at });
+    setNotice(auth.user ? t("Saved “{name}” to your account.", { name }) : t("Saved “{name}” on this device.", { name }));
+  };
+
   const [oddsBusy, setOddsBusy] = useState(false);
   // On phones the slip panel sits below every match card; a bar pinned to the bottom keeps the cost in view.
   const phone = useMediaQuery("(max-width: 639px)");
@@ -495,7 +503,7 @@ export default function App() {
             current={selections}
           />}
         {modals.isOpen("hedge") && <HedgeModal open onClose={modals.close} fixtures={fixtures} rules={rules} onUse={(s) => actions.setSelections(s)} />}
-        {modals.isOpen("reduce") && <ReducedModal open onClose={modals.close} fixtures={fixtures} selections={selections} rules={rules} />}
+        {modals.isOpen("reduce") && <ReducedModal open onClose={modals.close} fixtures={fixtures} selections={selections} rules={rules} onSave={saveReduced} />}
         {modals.isOpen("simulate") && <SimulatorModal open onClose={modals.close} fixtures={fixtures} selections={selections} excluded={excluded} rules={rules} />}
         {modals.isOpen("backtest") && <BacktestModal open onClose={modals.close} kind={kind} />}
         {modals.isOpen("drift") && <DriftModal open onClose={modals.close} fixtures={fixtures} initialId={modals.fixtureId} />}
