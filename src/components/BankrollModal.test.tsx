@@ -142,3 +142,37 @@ describe("Splitting a slip (group play)", () => {
     expect(screen.getByText("Staked this month").nextSibling).toHaveTextContent("KES 33");
   });
 });
+
+describe("Season so far", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("summarises settled slips: prize rate, best result, biggest win, and each strategy", async () => {
+    const { buildLedger, season } = await import("../domain/bankroll");
+    const results = Object.fromEntries(fx.map((f, i) => [f.id, (i < 12 ? "1" : "2") as Outcome]));
+    saveSettledRound(c, results, { 13: 80_000 });
+    // "Homes" misses one leg (12/13, no prize); "Doubled" covers it and wins the jackpot.
+    const a = setPlaced(base, true, "2026-11-10T08:00:00Z");
+    const b = setPlaced({ ...base, id: "s2", name: "Doubled", strategy: "bold", selections: { ...homes, m13: ["1", "2"] } }, true, "2026-11-11T08:00:00Z");
+    const ledger = buildLedger([a, b], { [c.id]: { fixtures: fx, results, payouts: { 13: 80_000 } } });
+    const s = season(ledger);
+    expect(s).toMatchObject({ settled: 2, prizes: 1, prizeRate: 0.5, bestCorrect: { correct: 13, legs: 13, name: "Doubled" }, bestWin: { won: 80_000, name: "Doubled" } });
+    expect(s.running.map((r) => r.net)).toEqual([-stake, -stake - 2 * stake + 80_000]);
+    expect(s.byStrategy.map((r) => [r.strategy, r.prizes])).toEqual([
+      ["favorites", 0],
+      ["bold", 1],
+    ]);
+
+    render(<BankrollModal open onClose={vi.fn()} slips={[a, b]} onUnplace={vi.fn()} now={now} />);
+    const section = screen.getByRole("region", { name: "Season so far" });
+    expect(within(section).getByText("Won a prize", { selector: "dt" }).nextSibling).toHaveTextContent("1 of 2");
+    expect(within(section).getByText("Best result").nextSibling).toHaveTextContent("13/13");
+    expect(within(section).getByText("Biggest win").nextSibling).toHaveTextContent("KES 80,000");
+    expect(within(section).getByRole("img", { name: "Running net after each settled slip" })).toBeInTheDocument();
+    expect(within(section).getByText("Bold value").closest("tr")).toHaveTextContent("+KES 79,802");
+  });
+
+  it("stays hidden until a placed slip is settled", () => {
+    render(<BankrollModal open onClose={vi.fn()} slips={[setPlaced(base, true, "2026-11-10T08:00:00Z")]} onUnplace={vi.fn()} now={now} />);
+    expect(screen.queryByRole("region", { name: "Season so far" })).not.toBeInTheDocument();
+  });
+});

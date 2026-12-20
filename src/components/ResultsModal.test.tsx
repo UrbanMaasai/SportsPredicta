@@ -39,6 +39,16 @@ describe("ResultsModal", () => {
     expect(within(current).getByText("None")).toBeInTheDocument();
     expect(screen.getByText("Homes")).toBeInTheDocument();
     expect(loadRounds()[c.id].results.m13).toBe("2");
+    // Settled: each slip can be shared, with a tick or cross per match.
+    const share = within(current).getByRole("link", { name: "Share the result of Current slip on WhatsApp" });
+    const text = decodeURIComponent(share.getAttribute("href")!.replace("https://wa.me/?text=", ""));
+    expect(text).toBe(['🏁 Midweek Jackpot · Midweek live', '"Current slip": 12/13 correct, no prize this time', "✅".repeat(12) + "❌", "Made with SportsPredicta"].join("\n"));
+  });
+
+  it("only offers sharing once a round is settled", async () => {
+    rememberCoupon(c);
+    render(<ResultsModal open onClose={vi.fn()} kind="MID13" current={c} currentSelections={homes} slips={[slip]} />);
+    expect(screen.queryByRole("link", { name: /Share the result/ })).not.toBeInTheDocument();
   });
 
   it("toggles a single result with the 1/X/2 control", async () => {

@@ -1,7 +1,10 @@
 import { useMemo, useState } from "react";
 import type { Slip } from "../../domain/types";
 import { RULES } from "../../domain/jackpot";
-import { buildLedger, byMonth, checkLimit, monthKey, summarize } from "../../domain/bankroll";
+import { buildLedger, byMonth, checkLimit, monthKey, season, summarize } from "../../domain/bankroll";
+import { STRATEGIES } from "../../domain/strategies";
+import { TrendLine } from "../charts/TrendLine";
+import { C } from "../charts/useD3";
 import { kes } from "../../lib/api";
 import { loadBankroll, loadRounds, saveBankroll } from "../../lib/storage";
 import { Modal } from "../ui/Modal";
@@ -43,6 +46,8 @@ export function BankrollModal({
   const limit = checkLimit(ledger, settings.monthlyLimit, 0, now);
   const thisMonth = months.find((m) => m.month === monthKey(now))?.summary ?? summarize([]);
   const usedShare = limit.limit ? Math.min(1, limit.spent / limit.limit) : 0;
+  const so = useMemo(() => season(ledger), [ledger]);
+  const strategyName = (s: Slip["strategy"]) => (s === "custom" ? t("Custom") : STRATEGIES[s] ? t(STRATEGIES[s].label) : s);
 
   const applyLimit = () => {
     const n = Math.round(Number(draft));
@@ -187,6 +192,66 @@ export function BankrollModal({
           </table></div>
         )}
       </section>
+
+      {so.settled > 0 && (
+        <section className="mt-5" aria-labelledby="season-h">
+          <h3 id="season-h" className="mb-2 text-sm font-semibold">
+            {t("Season so far")}
+          </h3>
+          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line sm:grid-cols-4">
+            {[
+              [t("Settled slips"), String(so.settled)],
+              [t("Won a prize"), t("{n} of {total}", { n: so.prizes, total: so.settled })],
+              [t("Best result"), so.bestCorrect ? `${so.bestCorrect.correct}/${so.bestCorrect.legs}` : "—"],
+              [t("Biggest win"), so.bestWin ? kes(so.bestWin.won) : "—"],
+            ].map(([k, v]) => (
+              <div key={k} className="bg-surface px-4 py-3">
+                <dt className="meta">{k}</dt>
+                <dd className="num mt-0.5 font-semibold">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          {so.running.length > 1 && (
+            <div className="mt-3">
+              <p className="meta mb-1">{t("Running net after each settled slip")}</p>
+              <TrendLine
+                label={t("Running net after each settled slip")}
+                series={[{ name: t("Net"), color: so.running[so.running.length - 1].net >= 0 ? C.good : C.bad, values: so.running.map((r, i) => ({ x: i + 1, y: r.net })) }]}
+                xFormat={(v) => `#${v}`}
+                yFormat={(v) => (Math.abs(v) >= 1e6 ? `${+(v / 1e6).toFixed(1)}M` : Math.abs(v) >= 1000 ? `${Math.round(v / 1000)}K` : String(v))}
+                height={140}
+              />
+            </div>
+          )}
+          {so.byStrategy.length > 0 && (
+            <div className="mt-3 min-w-0 max-w-full overflow-x-auto">
+              <table className="sports-grid">
+                <thead>
+                  <tr>
+                    <th>{t("Strategy")}</th>
+                    <th className="text-right">{t("Slips")}</th>
+                    <th className="text-right">{t("Won a prize")}</th>
+                    <th className="text-right">{t("Avg correct")}</th>
+                    <th className="text-right">{t("Net")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {so.byStrategy.map((r) => (
+                    <tr key={r.strategy}>
+                      <td>{strategyName(r.strategy)}</td>
+                      <td className="num text-right">{r.settled}</td>
+                      <td className="num text-right">{r.prizes}</td>
+                      <td className="num text-right">{r.avgCorrect.toFixed(1)}</td>
+                      <td className={`num text-right ${r.net > 0 ? "text-good" : r.net < 0 ? "text-bad" : ""}`}>{signed(r.net)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {so.settled < 10 && <p className="meta mt-2">{t("With only a few settled slips these figures are mostly luck; they become useful over a season.")}</p>}
+        </section>
+      )}
 
       {months.length > 0 && (
         <section className="mt-5">

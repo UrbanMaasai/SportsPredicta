@@ -26,6 +26,7 @@ import { loadAutomation, saveAutomation } from "./lib/automation";
 import { pruneAutomation } from "./domain/automation";
 import { msg, translate, translateMessage, useT } from "./i18n";
 import { useTheme } from "./lib/theme";
+import { WelcomeGuide } from "./components/WelcomeGuide";
 import { validateSlip } from "./domain/jackpot";
 import { api, kes } from "./lib/api";
 import { applyOddsToFixtures } from "./domain/parser";
@@ -408,6 +409,8 @@ export default function App() {
             </button>
           </div>
         )}
+
+        {view === "coupon" && <WelcomeGuide hasSlips={auth.slips.length > 0} onImport={() => modals.open("import")} />}
 
         {view === "coupon" && (
           <div className="grid gap-5 xl:grid-cols-[1fr_340px]">

@@ -90,6 +90,10 @@ export interface LedgerEntry {
   won: number;
   /** True when the round is settled but some tier this slip reached has no payout entered. */
   payoutMissing: boolean;
+  strategy: Slip["strategy"];
+  /** Best line's correct picks and the prize tier it reached, once settled. */
+  correct?: number;
+  tierHit?: number | null;
 }
 
 /** Every slip marked as placed, newest first, graded against the rounds kept on this device. */
@@ -102,10 +106,14 @@ export function buildLedger(slips: Slip[], rounds: Record<string, SettlementRoun
       const settled = Boolean(round && round.fixtures.length > 0 && round.fixtures.every((f) => round.results[f.id]));
       let won = 0;
       let payoutMissing = false;
+      let correct: number | undefined;
+      let tierHit: number | null | undefined;
       if (round && settled) {
         won = slipWinnings(s.selections, round.fixtures, round.results, rules, round.payouts, s.lines);
         const g = gradeSlip(s.selections, round.fixtures, round.results, rules, s.lines);
         payoutMissing = g.tierHit !== null && !(round.payouts[g.tierHit] > 0);
+        correct = g.correct;
+        tierHit = g.tierHit;
       }
       const share = shareOf(s);
       const ticketStake = s.stake ?? slipStake(s, round?.fixtures);
@@ -122,6 +130,8 @@ export function buildLedger(slips: Slip[], rounds: Record<string, SettlementRoun
         status: settled ? ("settled" as const) : ("pending" as const),
         won: won * share,
         payoutMissing,
+        strategy: s.strategy,
+        ...(correct === undefined ? {} : { correct, tierHit }),
       };
     })
     .sort((a, b) => (a.placedAt < b.placedAt ? 1 : -1));
@@ -181,3 +191,58 @@ export function setPlaced(slip: Slip, placed: boolean, at = new Date().toISOStri
   void _s;
   return placed ? { ...rest, placedAt: at, stake: slipStake(slip, fixtures), updatedAt: at } : { ...rest, updatedAt: at };
 }
+
+export interface StrategySeason {
+  strategy: Slip["strategy"];
+  settled: number;
+  /** Settled slips that reached a prize tier. */
+  prizes: number;
+  avgCorrect: number;
+  net: number;
+}
+
+export interface Season {
+  settled: number;
+  /** Settled slips that reached a prize tier, and their share. */
+  prizes: number;
+  prizeRate: number;
+  bestCorrect: { correct: number; legs: number; name: string } | null;
+  bestWin: { won: number; name: string } | null;
+  /** Running net (won − staked) after each settled slip, oldest first. */
+  running: { at: string; net: number }[];
+  byStrategy: StrategySeason[];
+}
+
+/**
+ * The season so far, from settled placed slips: prize rate, best results, running profit and loss, and how each
+ * strategy has done. Pending slips are left out until their round is settled.
+ */
+export function season(entries: LedgerEntry[]): Season {
+  const settled = entries.filter((e) => e.status === "settled").sort((a, b) => (a.placedAt < b.placedAt ? -1 : 1));
+  const prized = settled.filter((e) => e.tierHit != null);
+  let net = 0;
+  const running = settled.map((e) => ({ at: e.placedAt, net: (net += e.won - e.stake) }));
+  const best = settled.reduce<LedgerEntry | null>((b, e) => (e.correct !== undefined && (!b || e.correct / RULES[e.kind].legs > (b.correct ?? 0) / RULES[b.kind].legs) ? e : b), null);
+  const top = settled.reduce<LedgerEntry | null>((b, e) => (e.won > 0 && (!b || e.won > b.won) ? e : b), null);
+  const groups = new Map<Slip["strategy"], LedgerEntry[]>();
+  for (const e of settled) groups.set(e.strategy, [...(groups.get(e.strategy) ?? []), e]);
+  const byStrategy = [...groups.entries()]
+    .map(([strategy, list]) => ({
+      strategy,
+      settled: list.length,
+      prizes: list.filter((e) => e.tierHit != null).length,
+      avgCorrect: list.reduce((s, e) => s + (e.correct ?? 0), 0) / list.length,
+      net: list.reduce((s, e) => s + e.won - e.stake, 0),
+    }))
+    .sort((a, b) => b.settled - a.settled);
+  return {
+    settled: settled.length,
+    prizes: prized.length,
+    prizeRate: settled.length ? prized.length / settled.length : 0,
+    bestCorrect: best && best.correct !== undefined ? { correct: best.correct, legs: RULES[best.kind].legs, name: best.name } : null,
+    bestWin: top ? { won: top.won, name: top.name } : null,
+    running,
+    byStrategy,
+  };
+}
+

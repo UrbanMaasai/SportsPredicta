@@ -21,7 +21,7 @@ describe("slip total bar on phones", () => {
     const bar = await screen.findByRole("region", { name: "Slip total" });
     expect(bar).toHaveTextContent(/1 line · KES 99/);
     // Clearing a pick leaves a leg empty, which the bar flags.
-    const first = screen.getAllByRole("listitem")[0];
+    const first = screen.getByRole("listitem", { name: /^Leg 1:/ });
     const pressed = within(first).getAllByRole("button", { pressed: true })[0];
     await userEvent.click(pressed);
     expect(bar).toHaveTextContent(/issue to fix/);
