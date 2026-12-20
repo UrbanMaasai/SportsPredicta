@@ -3,6 +3,7 @@ import type { Coupon, JackpotKind, Outcome, Selections, Slip } from "../../domai
 import { RULES } from "../../domain/jackpot";
 import { gradeSlip, isSettled, parseResults, type Results } from "../../domain/results";
 import { slipWinnings } from "../../domain/bankroll";
+import { resultRecap, whatsAppUrl } from "../../domain/export";
 import { kes } from "../../lib/api";
 import { fetchRoundResults } from "../../lib/automation";
 import { loadRounds, saveRoundResults, type StoredRound } from "../../lib/storage";
@@ -291,6 +292,9 @@ export function ResultsModal({
                       </th>
                     ))}
                     <th className="text-right">{tr("Won")}</th>
+                    <th>
+                      <span className="sr-only">{tr("Share")}</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -313,6 +317,29 @@ export function ResultsModal({
                           </td>
                         ))}
                         <td className="num text-right">{settled && won > 0 ? kes(won) : "—"}</td>
+                        <td className="text-right">
+                          {settled && (
+                            <a
+                              className="btn btn-ghost h-7 text-xs"
+                              href={whatsAppUrl(
+                                resultRecap({
+                                  rules,
+                                  couponTitle: round.coupon.title,
+                                  slipName: r.name,
+                                  fixtures: round.coupon.fixtures,
+                                  missed: g.missed,
+                                  correct: g.correct,
+                                  won,
+                                }),
+                              )}
+                              target="_blank"
+                              rel="noreferrer"
+                              aria-label={tr("Share the result of {name} on WhatsApp", { name: r.name })}
+                            >
+                              {tr("Share")}
+                            </a>
+                          )}
+                        </td>
                       </tr>
                     );
                   })}

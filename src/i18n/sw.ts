@@ -746,6 +746,36 @@ export const SW: Record<string, string> = {
   "Updated {tiers}. Check the amounts against SportPesa before relying on them.":
     "Zimesasishwa {tiers}. Linganisha kiasi na SportPesa kabla ya kukitegemea.",
 
+  // Welcome guide
+  "Welcome to SportsPredicta": "Karibu SportsPredicta",
+  "Got it": "Nimeelewa",
+  "Load this week's coupon": "Pakia kuponi ya wiki hii",
+  "Search for it, add screenshots from the SportPesa app, or paste the matches. Until then you see a sample.":
+    "Itafute, ongeza picha za skrini kutoka programu ya SportPesa, au bandika mechi. Hadi hapo unaona mfano.",
+  "Import coupon": "Leta kuponi",
+  "Generate your picks": "Tengeneza machaguo yako",
+  "Choose a strategy and press Generate. Tap any pick to change it, and lock the ones you're sure of with the padlock.":
+    "Chagua mkakati na ubofye Tengeneza. Gusa chaguo lolote kulibadilisha, na funga yale una uhakika nayo kwa kufuli.",
+  "Check and send": "Kagua na utume",
+  "The slip panel shows the cost, your chance and any rule problems. Export sends it as SMS to 79079 or on WhatsApp.":
+    "Paneli ya tiketi inaonyesha gharama, nafasi yako na matatizo yoyote ya kanuni. Hamisha inaituma kama SMS kwa 79079 au kwa WhatsApp.",
+  "Kiswahili and dark mode are in the top bar. These are estimates from market prices and form, not certainties: stake only what you can afford to lose.":
+    "Kiswahili na mwonekano wa giza viko kwenye upau wa juu. Haya ni makadirio kutoka bei za soko na fomu, si uhakika: weka dau unaloweza kumudu kupoteza tu.",
+
+  // Season
+  "Season so far": "Msimu hadi sasa",
+  "Settled slips": "Tiketi zilizokamilika",
+  "Won a prize": "Zilishinda zawadi",
+  "Best result": "Matokeo bora",
+  "Biggest win": "Ushindi mkubwa zaidi",
+  "Running net after each settled slip": "Faida halisi baada ya kila tiketi iliyokamilika",
+  "With only a few settled slips these figures are mostly luck; they become useful over a season.":
+    "Ukiwa na tiketi chache zilizokamilika takwimu hizi ni bahati zaidi; zinakuwa na maana kwa msimu mzima.",
+
+  // Result sharing
+  Share: "Shiriki",
+  "Share the result of {name} on WhatsApp": "Shiriki matokeo ya {name} kwenye WhatsApp",
+
   // Charts
   Attack: "Mashambulizi",
   Defence: "Ulinzi",

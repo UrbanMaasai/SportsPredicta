@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import * as d3 from "d3";
 import { C, useD3 } from "./useD3";
 
@@ -11,8 +12,8 @@ export interface Series {
 /** Multi-series line chart with a labelled y-axis and optional x tick formatter. */
 export function TrendLine({
   series,
-  width = 560,
-  height = 180,
+  width: fallbackWidth = 560,
+  height: baseHeight = 180,
   yDomain,
   xFormat,
   yFormat = (v) => String(v),
@@ -26,6 +27,12 @@ export function TrendLine({
   yFormat?: (v: number) => string;
   label: string;
 }) {
+  // Draw at the width the chart really has, so axis labels stay readable on a phone instead of being scaled
+  // down from a desktop-sized drawing. `width` is the size used until the space is measured.
+  const [measured, setMeasured] = useState<number | null>(null);
+  const width = measured ?? fallbackWidth;
+  // Taller when wide, shorter when narrow, within limits, so the shape stays readable at any size.
+  const height = Math.round(baseHeight * Math.min(1.6, Math.max(0.8, width / fallbackWidth)));
   const ref = useD3(
     (svg) => {
       const m = { t: 10, r: 12, b: 22, l: 40 };
@@ -42,7 +49,8 @@ export function TrendLine({
       const xAxis = svg
         .append("g")
         .attr("transform", `translate(0,${height - m.b})`)
-        .call(d3.axisBottom(x).ticks(Math.min(8, all.length)).tickFormat((v) => (xFormat ? xFormat(Number(v)) : String(v))).tickSize(0).tickPadding(8));
+        // x values are always whole (legs, rounds, slips): never label a half step.
+        .call(d3.axisBottom(x).tickValues(x.ticks(Math.min(8, all.length)).filter(Number.isInteger)).tickFormat((v) => (xFormat ? xFormat(Number(v)) : String(v))).tickSize(0).tickPadding(8));
       xAxis.select(".domain").attr("stroke", C.line);
       xAxis.selectAll("text").attr("fill", C.ink3).attr("font-family", "JetBrains Mono").attr("font-size", 10);
       for (const s of series) {
@@ -70,5 +78,16 @@ export function TrendLine({
     },
     [JSON.stringify(series), width, height, yDomain?.join(",")],
   );
+  useEffect(() => {
+    const box = ref.current?.parentElement;
+    if (!box || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(([entry]) => {
+      // The content box: clientWidth would include the container's padding and overstate the space.
+      const w = Math.round(entry.contentRect.width);
+      if (w > 0) setMeasured((cur) => (cur !== null && Math.abs(cur - w) < 4 ? cur : w));
+    });
+    ro.observe(box);
+    return () => ro.disconnect();
+  }, [ref]);
   return <svg ref={ref} viewBox={`0 0 ${width} ${height}`} className="w-full h-auto" role="img" aria-label={label} />;
 }

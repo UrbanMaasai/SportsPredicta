@@ -127,3 +127,15 @@ describe("WhatsApp sharing", () => {
     expect(whatsAppUrl("a b&c\nd")).toBe("https://wa.me/?text=a%20b%26c%0Ad");
   });
 });
+
+describe("result recap", () => {
+  it("says the prize when there is one", async () => {
+    const { resultRecap } = await import("./export");
+    const fixtures = coupon(17);
+    const text = resultRecap({ rules: RULES.MJP17, couponTitle: "W50", slipName: "Mine", fixtures, missed: [fixtures[3].id, fixtures[9].id], correct: 15, won: 2400 });
+    expect(resultRecap({ rules: RULES.MJP17, couponTitle: "Mega Jackpot Pro · 2026-W50", slipName: "x", fixtures, missed: [], correct: 17, won: 0 }).split("\n")[0]).toBe(
+      "🏁 Mega Jackpot Pro · 2026-W50",
+    );
+    expect(text.split("\n")).toEqual(["🏁 Mega Jackpot Pro · W50", '"Mine": 15/17 correct, won KES 2,400 🎉', "✅✅✅❌✅✅✅✅✅❌✅✅✅✅✅✅✅", "Made with SportsPredicta"]);
+  });
+});

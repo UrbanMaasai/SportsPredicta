@@ -158,3 +158,26 @@ export function toCsv(coupon: Coupon, selections: Selections): string {
 }
 
 export { PICK_LABEL };
+
+/**
+ * A settled slip's result as a message to share: correct picks, any prize, and a tick or cross per match. `missed`
+ * are the legs the best line got wrong (gradeSlip). In English like the other exports, for any group chat.
+ */
+export function resultRecap(opts: {
+  rules: JackpotRules;
+  couponTitle: string;
+  slipName: string;
+  fixtures: Fixture[];
+  missed: string[];
+  correct: number;
+  won: number;
+}): string {
+  const { rules, couponTitle, slipName, fixtures, missed, correct, won } = opts;
+  const ticks = fixtures.map((f) => (missed.includes(f.id) ? "❌" : "✅")).join("");
+  const outcome =
+    won > 0 ? `won KES ${Math.round(won).toLocaleString("en-KE")} 🎉` : correct === rules.legs ? "all correct 🎉" : "no prize this time";
+  // Imported coupons are titled "<jackpot name> · <week>"; don't repeat the name.
+  const heading = couponTitle.startsWith(rules.name) ? couponTitle : `${rules.name} · ${couponTitle}`;
+  return [`🏁 ${heading}`, `"${slipName}": ${correct}/${rules.legs} correct, ${outcome}`, ticks, "Made with SportsPredicta"].join("\n");
+}
+
