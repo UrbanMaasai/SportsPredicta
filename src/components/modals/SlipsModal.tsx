@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useBreak } from "../../lib/breaks";
 import { buildLedger, checkLimit, shareOf, slipStake, splitSummary } from "../../domain/bankroll";
 import { exportBackup, loadBankroll, restoreBackup } from "../../lib/storage";
 import { copyText, download } from "../../lib/api";
@@ -58,6 +59,8 @@ export function SlipsModal({
   const [draft, setDraft] = useState({ total: "2", mine: "1" });
   const [splitError, setSplitError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  /** During a break, slips can't be marked as placed (unmarking still works). */
+  const onBreak = useBreak();
   return (
     <Modal open={open} onClose={onClose} title={tr(tab === "slips" ? "Saved slips" : tab === "history" ? "Strategy history" : "Backup and restore")} subtitle={syncLabel}>
       <div className="mb-3">
@@ -186,6 +189,7 @@ export function SlipsModal({
                       <button
                         className={`btn h-7 ${s.placedAt ? "btn-ghost" : ""}`}
                         aria-pressed={Boolean(s.placedAt)}
+                        disabled={!s.placedAt && Boolean(onBreak)}
                         onClick={() => {
                           if (s.placedAt) return onPlace(s, false);
                           if (confirmId !== s.id && checkLimit(ledger, limit, myStake(s)).exceeds) return setConfirmId(s.id);

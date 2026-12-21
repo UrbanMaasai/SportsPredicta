@@ -27,6 +27,8 @@ import { pruneAutomation } from "./domain/automation";
 import { msg, translate, translateMessage, useT } from "./i18n";
 import { useTheme } from "./lib/theme";
 import { WelcomeGuide } from "./components/WelcomeGuide";
+import { useBreak } from "./lib/breaks";
+import { BreakNotice } from "./components/ui/BreakNotice";
 import { validateSlip } from "./domain/jackpot";
 import { api, kes } from "./lib/api";
 import { applyOddsToFixtures } from "./domain/parser";
@@ -112,6 +114,7 @@ export default function App() {
   }, []);
   const updateReady = useUpdateReady();
   const [prizes, setPrizes] = useState(loadPrizes);
+  const onBreak = useBreak();
   const [notice, setNotice] = useState<string | null>(
     invalidNotice.length
       ? translate("Your saved coupon couldn't be read (it may be from an older version), so the upcoming round was loaded. Saved slips, results and history are unaffected.")
@@ -281,6 +284,7 @@ export default function App() {
     online,
     refreshOdds: () => refreshOdds(true),
     onNotice: setNotice,
+    slips: auth.slips,
   });
 
   /** Record (or undo) that a saved slip was bought on SportPesa; its stake then counts in Bankroll. */
@@ -402,6 +406,8 @@ export default function App() {
             </span>
           </div>
         )}
+
+        {onBreak && <BreakNotice until={onBreak} className="mb-4" />}
 
         {notice && (
           <div className="mb-4 flex items-center justify-between rounded-md border border-line bg-surface px-4 py-2 text-sm" role="status">

@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useBreak } from "../../lib/breaks";
+import { BreakNotice } from "../ui/BreakNotice";
 import type { Coupon, Selections } from "../../domain/types";
 import type { JackpotRules } from "../../domain/jackpot";
 import { combinations } from "../../domain/jackpot";
@@ -49,6 +51,7 @@ export function ExportModal({
 }) {
   const t = useT();
   const [tab, setTab] = useState<Tab>("sms");
+  const onBreak = useBreak();
   const [copied, setCopied] = useState<string | null>(null);
   const sms = formatSms(selections, coupon.fixtures, rules);
   const telegram = formatTelegram(coupon, selections, rules, slipName);
@@ -80,6 +83,10 @@ export function ExportModal({
 
   return (
     <Modal open={open} onClose={onClose} title={t("Export slip")} subtitle={`${rules.name} · ${t("{n} lines", { n: lines })} · ${kes(lines * rules.stake)}`}>
+      {onBreak ? (
+        <BreakNotice until={onBreak} />
+      ) : (
+      <>
       <Segmented
         label={t("Export format")}
         value={tab}
@@ -205,6 +212,8 @@ export function ExportModal({
           </>
         )}
       </div>
+      </>
+      )}
     </Modal>
   );
 }

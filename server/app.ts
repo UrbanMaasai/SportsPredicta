@@ -13,6 +13,20 @@ function isKind(v: unknown): v is JackpotKind {
   return typeof v === "string" && v in RULES;
 }
 
+/** Gemini errors often carry a JSON body as their message; show its human-readable part, briefly. */
+export function readable(message: string): string {
+  const start = message.indexOf("{");
+  if (start >= 0) {
+    try {
+      const body = JSON.parse(message.slice(start)) as { error?: { message?: unknown } };
+      if (typeof body.error?.message === "string") return body.error.message.slice(0, 200);
+    } catch {
+      /* not JSON: fall through */
+    }
+  }
+  return message.slice(0, 200);
+}
+
 type Handler = (req: Request, res: Response) => Promise<unknown>;
 const wrap = (fn: Handler) => (req: Request, res: Response, next: NextFunction) => fn(req, res).catch(next);
 
@@ -197,8 +211,10 @@ export function createApi(overrides: Partial<ApiDeps> = {}) {
   api.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     // Body-parser errors are the client's: malformed JSON (400) or a body over the limit (413).
     const status = (err as { status?: unknown })?.status;
-    if (typeof status === "number" && status >= 400 && status < 500) {
-      const type = (err as { type?: unknown }).type;
+    const type = (err as { type?: unknown })?.type;
+    // Only body-parser errors (which carry a `type`) are the client's fault. Gemini's own errors also carry an HTTP
+    // status (e.g. 400 for a bad API key) and must not be reported to the app as a bad request.
+    if (typeof status === "number" && status >= 400 && status < 500 && typeof type === "string") {
       const error =
         type === "entity.too.large" ? "Request is too large." : type === "entity.parse.failed" ? "Request body is not valid JSON." : "Bad request.";
       return res.status(status).json({ error });
@@ -207,7 +223,8 @@ export function createApi(overrides: Partial<ApiDeps> = {}) {
     if (err instanceof TimeoutError) return res.status(504).json({ error: err.message });
     const message = err instanceof Error ? err.message : "Unexpected error";
     console.error("[api]", message);
-    res.status(502).json({ error: `Upstream request failed: ${message}` });
+    if (status === 429) return res.status(503).json({ error: "The AI service is busy or over its quota. Try again in a few minutes." });
+    res.status(502).json({ error: `Upstream request failed: ${readable(message)}` });
   });
 
   return api;

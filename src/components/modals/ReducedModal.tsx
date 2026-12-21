@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { useBreak } from "../../lib/breaks";
+import { BreakNotice } from "../ui/BreakNotice";
 import type { Fixture, Selections } from "../../domain/types";
 import type { JackpotRules } from "../../domain/jackpot";
 import { reduceSlip } from "../../domain/reduced";
@@ -49,6 +51,7 @@ export function ReducedModal({
   const r = radii.includes(radius) ? radius : radii[0];
   const system = useMemo(() => (r ? reduceSlip(selections, fixtures, rules, r) : null), [selections, fixtures, rules, r]);
   const [copied, setCopied] = useState(false);
+  const onBreak = useBreak();
   const [saved, setSaved] = useState(() => Boolean(savedLines?.length));
   const codes = system ? system.lines.map((line) => `${rules.smsPrefix}#${line.join("")}`) : [];
 
@@ -125,6 +128,9 @@ export function ReducedModal({
         <p className="meta">
           {t("Chances use the form-adjusted model and count the best line on each tier. The full jackpot is less likely with fewer lines; the bonus tiers are where a reduced system holds up.")}
         </p>
+        {onBreak ? (
+          <BreakNotice until={onBreak} />
+        ) : (
         <section>
           <h3 className="mb-1 text-sm font-semibold">{t("Send each code to {code}", { code: SMS_SHORTCODE })}</h3>
           <pre className="num max-h-56 overflow-auto rounded-md bg-sunken p-3 text-[12px] leading-relaxed">{codes.join("\n")}</pre>
@@ -173,6 +179,7 @@ export function ReducedModal({
             {t("Each code is its own ticket. Save the system as a slip to mark it placed: Bankroll then counts only these lines, and Results grades them.")}
           </p>
         </section>
+        )}
       </div>
     );
   };

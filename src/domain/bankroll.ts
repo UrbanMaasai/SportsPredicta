@@ -246,3 +246,31 @@ export function season(entries: LedgerEntry[]): Season {
   };
 }
 
+export interface RoundOutcome {
+  /** Placed slips on this round. */
+  placed: number;
+  /** Your part of what they won (0 when no payout is entered yet). */
+  won: number;
+  /** Best line's correct picks across those slips. */
+  best: number;
+  legs: number;
+  /** A prize tier was reached but its payout isn't known yet. */
+  payoutMissing: boolean;
+}
+
+/** How your placed slips did on a settled round, for the "results are in" alert. Null when none were placed. */
+export function roundOutcome(slips: Slip[], couponId: string, round: SettlementRound): RoundOutcome | null {
+  const entries = buildLedger(
+    slips.filter((s) => s.couponId === couponId),
+    { [couponId]: round },
+  ).filter((e) => e.status === "settled");
+  if (entries.length === 0) return null;
+  return {
+    placed: entries.length,
+    won: entries.reduce((s, e) => s + e.won, 0),
+    best: Math.max(...entries.map((e) => e.correct ?? 0)),
+    legs: RULES[entries[0].kind].legs,
+    payoutMissing: entries.some((e) => e.payoutMissing),
+  };
+}
+

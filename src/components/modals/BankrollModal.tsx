@@ -8,6 +8,8 @@ import { C } from "../charts/useD3";
 import { kes } from "../../lib/api";
 import { loadBankroll, loadRounds, saveBankroll } from "../../lib/storage";
 import { Modal } from "../ui/Modal";
+import { BREAK_DAYS, startBreak, useBreak } from "../../lib/breaks";
+import { BreakNotice } from "../ui/BreakNotice";
 import { getLang, useT } from "../../i18n";
 
 const locale = () => (getLang() === "sw" ? "sw-KE" : "en-KE");
@@ -47,6 +49,9 @@ export function BankrollModal({
   const thisMonth = months.find((m) => m.month === monthKey(now))?.summary ?? summarize([]);
   const usedShare = limit.limit ? Math.min(1, limit.spent / limit.limit) : 0;
   const so = useMemo(() => season(ledger), [ledger]);
+  const onBreak = useBreak();
+  /** Days of the break waiting for the second, confirming click. */
+  const [breakChoice, setBreakChoice] = useState<number | null>(null);
   const strategyName = (s: Slip["strategy"]) => (s === "custom" ? t("Custom") : STRATEGIES[s] ? t(STRATEGIES[s].label) : s);
 
   const applyLimit = () => {
@@ -296,6 +301,42 @@ export function BankrollModal({
           )}
         </section>
       )}
+      <section className="mt-5 rounded-md border border-line px-4 py-3" aria-labelledby="break-h">
+        <h3 id="break-h" className="text-sm font-semibold">
+          {t("Take a break")}
+        </h3>
+        {onBreak ? (
+          <BreakNotice until={onBreak} className="mt-2" />
+        ) : (
+          <>
+            <p className="meta mt-1">
+              {t("Pause sending and placing slips for a while. You can still see coupons, results and your history. A break can't be ended early.")}
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label={t("Break length")}>
+              {BREAK_DAYS.map((d) => (
+                <button key={d} className="btn" aria-pressed={breakChoice === d} onClick={() => setBreakChoice(d)}>
+                  {d === 1 ? t("24 hours") : t("{n} days", { n: d })}
+                </button>
+              ))}
+            </div>
+            {breakChoice !== null && (
+              <div className="mt-3 flex flex-wrap items-center gap-2" role="alert">
+                <span className="text-sm">
+                  {breakChoice === 1
+                    ? t("Start a 24-hour break? It can't be undone until it ends.")
+                    : t("Start a {n}-day break? It can't be undone until it ends.", { n: breakChoice })}
+                </span>
+                <button className="btn btn-primary h-7" onClick={() => (startBreak(breakChoice), setBreakChoice(null))}>
+                  {t("Start break")}
+                </button>
+                <button className="btn btn-ghost h-7" onClick={() => setBreakChoice(null)}>
+                  {t("Cancel")}
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </section>
       <p className="meta mt-5">
         {t("Set a limit you can afford to lose. If betting stops being fun, take a break — help is available from Kenya's BCLB responsible gambling resources.")}
       </p>

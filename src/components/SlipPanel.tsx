@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { useBreak } from "../lib/breaks";
+import { BreakNotice } from "./ui/BreakNotice";
 import type { Coupon, Selections } from "../domain/types";
 import type { JackpotRules, PrizeTable } from "../domain/jackpot";
 import { combinations, countByPicks, targetTier, tierPlans, ticketCost, validateSlip, checkPrizeLookup } from "../domain/jackpot";
@@ -47,6 +49,7 @@ export function SlipPanel({
   const plans = tierPlans(rules, prizes, cost);
   const tiered = rules.subTiers.length > 0;
   const [copied, setCopied] = useState(false);
+  const onBreak = useBreak();
   const [editPools, setEditPools] = useState(false);
   const [poolsBusy, setPoolsBusy] = useState(false);
   const [poolsNote, setPoolsNote] = useState<{ text: string; ok: boolean; sources?: { title: string; uri: string }[] } | null>(null);
@@ -216,12 +219,14 @@ export function SlipPanel({
       <section className="panel" aria-label="SMS">
         <div className="panel-h">
           <span>{t("SMS to {code}", { code: SMS_SHORTCODE })}</span>
-          <button className="btn h-7" disabled={!sms.ok} onClick={copySms}>
+          <button className="btn h-7" disabled={!sms.ok || Boolean(onBreak)} onClick={copySms}>
             {copied ? t("Copied") : sms.messages.length > 1 ? t("Copy {n}", { n: sms.messages.length }) : t("Copy")}
           </button>
         </div>
         <div className="px-4 py-3">
-          {sms.ok ? (
+          {onBreak ? (
+            <BreakNotice until={onBreak} />
+          ) : sms.ok ? (
             <>
               <code className="num block break-all text-[13px]">{sms.messages[0]}</code>
               {sms.messages.length > 1 && <p className="meta mt-1">{t("+{n} more lines — SMS takes one pick per leg.", { n: sms.messages.length - 1 })}</p>}
