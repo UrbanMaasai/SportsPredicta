@@ -220,3 +220,29 @@ describe("TtlCache stays bounded", () => {
     expect(c.get("k9999")?.value).toBe(9999);
   });
 });
+
+describe("upstream errors", () => {
+  it("reports Gemini errors as upstream failures with a readable message, not as a bad request", async () => {
+    const apiError = Object.assign(new Error('got status: 400 . {"error":{"code":400,"message":"API key not valid. Please pass a valid API key.","status":"INVALID_ARGUMENT"}}'), { status: 400 });
+    const post = await start({ fetchPrizePools: vi.fn(async () => Promise.reject(apiError)), rateLimitPerMinute: 100 });
+    const r = await post("/fixtures/prizes", { kind: "MJP17" });
+    expect(r.status).toBe(502);
+    expect((await r.json()).error).toBe("Upstream request failed: API key not valid. Please pass a valid API key.");
+  });
+
+  it("turns a quota error into a try-again message", async () => {
+    const quota = Object.assign(new Error("Resource exhausted"), { status: 429 });
+    const post = await start({ fetchPrizePools: vi.fn(async () => Promise.reject(quota)), rateLimitPerMinute: 100 });
+    const r = await post("/fixtures/prizes", { kind: "MJP17" });
+    expect(r.status).toBe(503);
+    expect((await r.json()).error).toMatch(/busy or over its quota/);
+  });
+
+  it("still answers malformed JSON from the app with 400", async () => {
+    await start({ rateLimitPerMinute: 100 });
+    const base = `http://127.0.0.1:${(server!.address() as AddressInfo).port}/api`;
+    const r = await fetch(`${base}/fixtures/parse`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{not json" });
+    expect(r.status).toBe(400);
+    expect((await r.json()).error).toBe("Request body is not valid JSON.");
+  });
+});

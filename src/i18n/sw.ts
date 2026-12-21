@@ -841,6 +841,7 @@ export const SW: Record<string, string> = {
   "Request is too large.": "Ombi ni kubwa mno.",
   "Request body is not valid JSON.": "Ombi si JSON halali.",
   "Bad request.": "Ombi baya.",
+  "The AI service is busy or over its quota. Try again in a few minutes.": "Huduma ya AI ina shughuli nyingi au imefikia kikomo chake. Jaribu tena baada ya dakika chache.",
 };
 
 /** Messages built by the domain code with values filled in, matched by pattern ($1, $2… are the captured values). */
