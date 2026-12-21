@@ -52,8 +52,8 @@ export function StrategyBar({
           onChange={setS}
           options={(Object.keys(STRATEGIES) as StrategyId[]).map((k) => ({ value: k, label: t(STRATEGIES[k].label) }))}
         />
-        {/* Doubles, Generate and undo/redo stay on one row, even on a phone. */}
-        <div className="flex items-center gap-2">
+        {/* Doubles, Generate and undo/redo stay on one row on phones from 360 px; narrower ones wrap undo/redo. */}
+        <div className="flex items-center gap-2 max-[359px]:flex-wrap">
         <label className="flex items-center gap-2 text-sm text-ink-2">
           {t("Doubles")}
           <input

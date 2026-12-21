@@ -57,3 +57,33 @@ describe("saving a reduced system", () => {
     expect(within(dialog).getByText("Placed · KES 1,584")).toBeInTheDocument();
   });
 });
+
+describe("restoring a reduced slip", () => {
+  it("brings back its picks and reopens Reduce on the same lines", async () => {
+    const { default: App } = await import("../App");
+    localStorage.clear();
+    render(<App />);
+    const doubles = screen.getAllByRole("spinbutton")[0];
+    await userEvent.clear(doubles);
+    await userEvent.type(doubles, "7");
+    await userEvent.click(screen.getByRole("button", { name: "Generate" }));
+    await userEvent.click(screen.getByRole("button", { name: "Reduce" }));
+    await userEvent.click(await screen.findByRole("button", { name: "15/17 guaranteed" }));
+    const saved = within(screen.getByRole("dialog", { name: "Reduced system" })).getByText(/^MJP#/).textContent;
+    await userEvent.click(screen.getByRole("button", { name: "Save as slip" }));
+    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    // Change the picks, then restore the saved system.
+    await userEvent.click(screen.getByRole("button", { name: "Favorites" }));
+    await userEvent.clear(doubles);
+    await userEvent.type(doubles, "0");
+    await userEvent.click(screen.getByRole("button", { name: "Generate" }));
+    await userEvent.click(screen.getAllByRole("button", { name: "Slips" })[0]);
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Restore" }));
+    const reduce = await screen.findByRole("dialog", { name: "Reduced system" });
+    expect(within(reduce).getByRole("button", { name: "15/17 guaranteed" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(reduce).getByText(/^MJP#/).textContent).toBe(saved);
+    expect(within(reduce).getByRole("button", { name: "Saved to Slips" })).toBeDisabled();
+    expect(screen.getByText(/Restored the picks behind “Reduced 15\/17 · 7 lines”/)).toBeInTheDocument();
+  });
+});

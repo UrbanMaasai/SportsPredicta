@@ -1,5 +1,5 @@
 import { translate } from "../../i18n";
-import * as d3 from "d3";
+import * as d3 from "./d3";
 import { C, useD3 } from "./useD3";
 
 /** Diverging bars of recent head-to-head goal margins (home perspective). */

@@ -147,11 +147,9 @@ export function BankrollModal({
           <div className="min-w-0 max-w-full overflow-x-auto"><table className="sports-grid">
             <thead>
               <tr>
-                <th>{t("Placed")}</th>
                 <th>{t("Slip")}</th>
                 <th className="text-right">{t("Stake")}</th>
                 <th className="text-right">{t("Won")}</th>
-                <th />
               </tr>
             </thead>
             <tbody>
@@ -159,10 +157,11 @@ export function BankrollModal({
                 const slip = slips.find((s) => s.id === e.slipId);
                 return (
                   <tr key={e.slipId}>
-                    <td className="num">{when(e.placedAt)}</td>
                     <td>
                       <span className="font-medium">{e.name}</span>
                       <span className="meta block">
+                        <span className="num whitespace-nowrap">{when(e.placedAt)}</span>
+                        <span className="sep" />
                         {RULES[e.kind].shortName}
                         <span className="sep" />
                         {t(e.status === "settled" ? (e.payoutMissing ? "Settled · enter the prize in Results" : "Settled") : "Waiting for results")}
@@ -175,16 +174,18 @@ export function BankrollModal({
                           </>
                         )}
                       </span>
-                    </td>
-                    <td className="num text-right">{kes(e.stake)}</td>
-                    <td className={`num text-right ${e.won > 0 ? "text-good" : "text-ink-3"}`}>{e.status === "settled" ? kes(e.won) : "—"}</td>
-                    <td className="text-right">
                       {slip && (
-                        <button className="btn btn-ghost h-7 text-xs" onClick={() => onUnplace(slip)} aria-label={t("Unmark {name} as placed", { name: e.name })}>
+                        <button
+                          className="text-xs font-medium text-accent-ink hover:underline"
+                          onClick={() => onUnplace(slip)}
+                          aria-label={t("Unmark {name} as placed", { name: e.name })}
+                        >
                           {t("Unmark")}
                         </button>
                       )}
                     </td>
+                    <td className="num whitespace-nowrap text-right">{kes(e.stake)}</td>
+                    <td className={`num whitespace-nowrap text-right ${e.won > 0 ? "text-good" : "text-ink-3"}`}>{e.status === "settled" ? kes(e.won) : "—"}</td>
                   </tr>
                 );
               })}
@@ -229,9 +230,9 @@ export function BankrollModal({
                 <thead>
                   <tr>
                     <th>{t("Strategy")}</th>
-                    <th className="text-right">{t("Slips")}</th>
+                    <th className="hidden text-right sm:table-cell">{t("Slips")}</th>
                     <th className="text-right">{t("Won a prize")}</th>
-                    <th className="text-right">{t("Avg correct")}</th>
+                    <th className="hidden text-right sm:table-cell">{t("Avg correct")}</th>
                     <th className="text-right">{t("Net")}</th>
                   </tr>
                 </thead>
@@ -239,9 +240,12 @@ export function BankrollModal({
                   {so.byStrategy.map((r) => (
                     <tr key={r.strategy}>
                       <td>{strategyName(r.strategy)}</td>
-                      <td className="num text-right">{r.settled}</td>
-                      <td className="num text-right">{r.prizes}</td>
-                      <td className="num text-right">{r.avgCorrect.toFixed(1)}</td>
+                      <td className="num hidden text-right sm:table-cell">{r.settled}</td>
+                      <td className="num text-right">
+                        {r.prizes}
+                        <span className="text-ink-3 sm:hidden">/{r.settled}</span>
+                      </td>
+                      <td className="num hidden text-right sm:table-cell">{r.avgCorrect.toFixed(1)}</td>
                       <td className={`num text-right ${r.net > 0 ? "text-good" : r.net < 0 ? "text-bad" : ""}`}>{signed(r.net)}</td>
                     </tr>
                   ))}

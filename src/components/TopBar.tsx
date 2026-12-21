@@ -47,7 +47,7 @@ const KINDS: { value: JackpotKind; label: string }[] = [
   { value: "MID13", label: "Midweek 13" },
 ];
 
-const action = "h-8 rounded-md px-2 sm:px-3 text-sm font-medium text-slate-300 hover:bg-bar-2 hover:text-white";
+const action = "h-8 rounded-md px-1.5 min-[380px]:px-2 sm:px-3 text-sm font-medium text-slate-300 hover:bg-bar-2 hover:text-white";
 
 export function TopBar({
   kind,
@@ -83,10 +83,16 @@ export function TopBar({
   );
   return (
     <header className="sticky top-0 z-30 bg-bar text-white">
-      <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-2 px-4 sm:gap-4 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr]">
+      <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-1.5 px-3 min-[380px]:gap-2 min-[380px]:px-4 sm:gap-4 sm:px-6 lg:grid lg:grid-cols-[1fr_auto_1fr]">
         {/* Zone 1: wordmark */}
-        <a href="/" className="shrink-0 justify-self-start text-[15px] font-bold tracking-tight">
-          SportsPredicta
+        <a href="/" aria-label="SportsPredicta" className="shrink-0 justify-self-start text-sm font-bold tracking-tight min-[380px]:text-[15px]">
+          {/* The smallest phones (under 360 px) get a short mark so every action still fits on one row. */}
+          <span aria-hidden className="max-[359px]:hidden">
+            SportsPredicta
+          </span>
+          <span aria-hidden className="min-[360px]:hidden">
+            SP
+          </span>
         </a>
 
         {/* Zone 2: view controls (second row below lg) */}
@@ -98,6 +104,16 @@ export function TopBar({
 
         {/* Zone 3: actions */}
         <div className="flex items-center justify-self-end gap-0.5 sm:gap-1">
+          {/* Phones: the language is one tap away here rather than at the end of the scrolling row below. */}
+          <button
+            className={`${action} num !px-1.5 text-xs font-semibold lg:hidden`}
+            onClick={() => setLang(lang === "en" ? "sw" : "en")}
+            aria-label={lang === "en" ? "Kiswahili" : "English"}
+            title={lang === "en" ? "Badilisha kwa Kiswahili" : "Switch to English"}
+            lang={lang === "en" ? "sw" : "en"}
+          >
+            {lang === "en" ? "SW" : "EN"}
+          </button>
           <button
             className={`${action} grid w-8 place-items-center !px-0`}
             onClick={() => setThemePref(THEME_NEXT[pref])}
@@ -112,7 +128,7 @@ export function TopBar({
           <button className={action} onClick={onSlips}>
             {t("Slips")}
           </button>
-          <button className="h-8 rounded-md bg-white px-2.5 text-sm font-semibold text-bar hover:bg-slate-200 sm:px-3" onClick={onExport}>
+          <button className="h-8 rounded-md bg-white px-2 text-sm min-[380px]:px-2.5 font-semibold text-bar hover:bg-slate-200 sm:px-3" onClick={onExport}>
             {t("Export")}
           </button>
           {authAvailable &&
@@ -135,7 +151,6 @@ export function TopBar({
       <nav className="flex gap-2 overflow-x-auto border-t border-bar-2 px-4 py-1.5 lg:hidden" aria-label={t("View controls (compact)")}>
         <Segmented dark label={t("Jackpot")} value={kind} onChange={onKind} options={KINDS} />
         <Segmented dark label={t("View")} value={view} onChange={onView} options={views} />
-        {langSwitch}
       </nav>
     </header>
   );

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import * as d3 from "d3";
+import * as d3 from "./d3";
 import { C, useD3 } from "./useD3";
 
 export interface Series {
@@ -69,7 +69,7 @@ export function TrendLine({
           .attr("cx", (d) => x(d.x))
           .attr("cy", (d) => y(d.y))
           .attr("r", (d) => (d.hollow ? 2 : 3))
-          .attr("fill", (d) => (d.hollow ? "#fff" : s.color))
+          .attr("fill", (d) => (d.hollow ? C.surface : s.color))
           .attr("stroke", s.color)
           .attr("stroke-width", (d) => (d.hollow ? 1 : 0))
           .append("title")
