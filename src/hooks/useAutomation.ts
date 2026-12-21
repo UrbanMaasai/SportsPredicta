@@ -4,6 +4,9 @@ import { dueCloseReminders, oddsRefreshDue, roundsToCheck, type AutomationSettin
 import { RULES } from "../domain/jackpot";
 import { fetchRoundResults, notify } from "../lib/automation";
 import { loadRounds } from "../lib/storage";
+import { roundOutcome } from "../domain/bankroll";
+import { kes } from "../lib/api";
+import type { Slip } from "../domain/types";
 import { plural, translate, translateMessage } from "../i18n";
 
 /**
@@ -19,6 +22,7 @@ export function useAutomation({
   online,
   refreshOdds,
   onNotice,
+  slips = [],
 }: {
   settings: AutomationSettings;
   setSettings: (fn: (s: AutomationSettings) => AutomationSettings) => void;
@@ -28,6 +32,8 @@ export function useAutomation({
   /** Look up odds for the loaded coupon; resolves once done. */
   refreshOdds: () => Promise<void>;
   onNotice: (text: string) => void;
+  /** Saved slips, so the results alert can say how the placed ones did. */
+  slips?: Slip[];
 }) {
   const busy = useRef(false);
   useEffect(() => {
@@ -58,11 +64,20 @@ export function useAutomation({
             const got = await fetchRoundResults(round, now);
             if (got.filled > 0) {
               const name = RULES[round.coupon.kind].name;
+              const saved = got.rounds[round.coupon.id];
+              const outcome = got.settled && saved ? roundOutcome(slips, round.coupon.id, { fixtures: saved.coupon.fixtures, results: saved.results, payouts: saved.payouts }) : null;
+              const how = !outcome
+                ? translate("Open Results to see how your slips did, and check against the official results.")
+                : outcome.won > 0
+                  ? translate("Your placed slips won {amount} (best {best}/{legs}). Check against the official results.", { amount: kes(outcome.won), best: outcome.best, legs: outcome.legs })
+                  : outcome.payoutMissing
+                    ? translate("Best result {best}/{legs}, a prize tier. Enter the published prize in Results to count it.", { best: outcome.best, legs: outcome.legs })
+                    : translate("Best result {best}/{legs}, no prize this time.", { best: outcome.best, legs: outcome.legs });
               await tell(
                 got.settled
                   ? translate("{name}: all results are in", { name })
                   : plural(got.filled, "{name}: {n} result found", "{name}: {n} results found", { name }),
-                `${round.coupon.title}. ${translate("Open Results to see how your slips did, and check against the official results.")}`,
+                `${round.coupon.title}. ${how}`,
                 `results:${round.coupon.id}`,
               );
             }

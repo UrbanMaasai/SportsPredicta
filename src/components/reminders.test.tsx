@@ -50,6 +50,25 @@ describe("automatic helpers in the app", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("says what your placed slips won when the round settles", async () => {
+    const past = new Date(Date.now() - 6 * H).toISOString();
+    const fx = coupon(13, (i) => ({ id: `w${i}`, source: "live", kickoff: past }));
+    const c: Coupon = { kind: "MID13", id: "auto-win", title: "Midweek win", fixtures: fx, fetchedAt: "" };
+    saveSettledRound(c, {});
+    const homes = Object.fromEntries(fx.map((f) => [f.id, ["1"]]));
+    localStorage.setItem(
+      "sp.slips.v1",
+      JSON.stringify([{ id: "p1", kind: "MID13", couponId: c.id, name: "Homes", strategy: "favorites", selections: homes, excluded: [], createdAt: past, updatedAt: past, placedAt: past, stake: 99 }]),
+    );
+    localStorage.setItem("sp.automation.v1", JSON.stringify({ ...DEFAULT_AUTOMATION, autoResults: true }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json({ matches: fx.map((_, i) => ({ index: i, homeGoals: 2, awayGoals: 1, status: "FT" })), payouts: { "13": 15_000_000 }, sources: [] })),
+    );
+    render(<App />);
+    expect(await screen.findByText(/Your placed slips won KES 15,000,000 \(best 13\/13\)/)).toBeInTheDocument();
+  });
+
   it("does nothing in the background while every switch is off", async () => {
     const past = new Date(Date.now() - 6 * H).toISOString();
     saveSettledRound({ kind: "MID13", id: "auto-2", title: "x", fixtures: coupon(13, (i) => ({ id: `b${i}`, source: "live", kickoff: past })), fetchedAt: "" }, {});

@@ -778,6 +778,26 @@ export const SW: Record<string, string> = {
   Share: "Shiriki",
   "Share the result of {name} on WhatsApp": "Shiriki matokeo ya {name} kwenye WhatsApp",
 
+  // Take a break
+  "Take a break": "Pumzika",
+  "Pause sending and placing slips for a while. You can still see coupons, results and your history. A break can't be ended early.":
+    "Sitisha kutuma na kuweka tiketi kwa muda. Bado unaweza kuona kuponi, matokeo na historia yako. Mapumziko hayawezi kukatizwa mapema.",
+  "Break length": "Muda wa mapumziko",
+  "24 hours": "Saa 24",
+  "{n} days": "Siku {n}",
+  "Start a 24-hour break? It can't be undone until it ends.": "Anza mapumziko ya saa 24? Hayawezi kutenduliwa hadi yaishe.",
+  "Start a {n}-day break? It can't be undone until it ends.": "Anza mapumziko ya siku {n}? Hayawezi kutenduliwa hadi yaishe.",
+  "Start break": "Anza mapumziko",
+  "You're taking a break until {when}. Sending and placing slips is paused until then.":
+    "Uko mapumzikoni hadi {when}. Kutuma na kuweka tiketi kumesitishwa hadi wakati huo.",
+
+  // Results alert
+  "Your placed slips won {amount} (best {best}/{legs}). Check against the official results.":
+    "Tiketi ulizoweka zimeshinda {amount} (bora {best}/{legs}). Linganisha na matokeo rasmi.",
+  "Best result {best}/{legs}, a prize tier. Enter the published prize in Results to count it.":
+    "Matokeo bora {best}/{legs}, kiwango cha zawadi. Ingiza zawadi iliyotangazwa kwenye Matokeo ili ihesabiwe.",
+  "Best result {best}/{legs}, no prize this time.": "Matokeo bora {best}/{legs}, hakuna zawadi safari hii.",
+
   // Charts
   Attack: "Mashambulizi",
   Defence: "Ulinzi",
