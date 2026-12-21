@@ -1,5 +1,5 @@
 import { translate } from "../../i18n";
-import * as d3 from "d3";
+import * as d3 from "./d3";
 import type { FormResult } from "../../domain/types";
 import { C, useD3 } from "./useD3";
 

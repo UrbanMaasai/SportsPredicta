@@ -8,9 +8,11 @@ import { fx } from "../test/factories";
 const kickoff = new Date(Date.now() + 3 * 86_400_000).toISOString();
 const fixture = fx({ id: "drift-1", source: "live", kickoff, odds: { home: 1.95, draw: 3.3, away: 3.9 } });
 
-// Each series draws one circle per point; filled circles are observed, hollow ones modelled.
-const filled = (c: HTMLElement) => [...c.querySelectorAll("circle")].filter((el) => el.getAttribute("fill") !== "#fff");
-const hollow = (c: HTMLElement) => [...c.querySelectorAll("circle")].filter((el) => el.getAttribute("fill") === "#fff");
+// Each series draws one circle per point; filled circles are observed, hollow (outlined) ones modelled. Hollow points
+// are filled with the card background, whatever the theme, so tell them apart by their outline.
+const isHollow = (el: Element) => el.getAttribute("stroke-width") === "1";
+const filled = (c: HTMLElement) => [...c.querySelectorAll("circle")].filter((el) => !isHollow(el));
+const hollow = (c: HTMLElement) => [...c.querySelectorAll("circle")].filter(isHollow);
 
 describe("DriftChart", () => {
   beforeEach(() => localStorage.clear());

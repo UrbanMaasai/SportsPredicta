@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { SW, SW_PATTERNS } from "./sw";
-import { translate, translateMessage } from "./index";
+import { loadKiswahili, translate, translateMessage } from "./index";
 import { CONSENSUS_MODELS, STRATEGIES } from "../domain/strategies";
 import { buildPortfolio } from "../domain/hedging";
 import { sampleCoupon } from "../domain/fixtures";
@@ -66,6 +66,7 @@ function keysIn(code: string): string[] {
 }
 
 describe("Kiswahili translations", () => {
+  beforeAll(() => loadKiswahili());
   const used = new Map<string, string>();
   for (const file of sources()) for (const k of keysIn(readFileSync(file, "utf8"))) used.set(k, file);
 
@@ -120,3 +121,11 @@ describe("Kiswahili translations", () => {
     expect(untranslated).toEqual([]);
   });
 });
+
+describe("Kiswahili dictionary loading", () => {
+  it("is a separate file the app's own code never imports directly", () => {
+    const direct = sources().filter((f) => /from "(\.\.?\/)+(i18n\/)?sw"/.test(readFileSync(f, "utf8")));
+    expect(direct).toEqual([]);
+  });
+});
+

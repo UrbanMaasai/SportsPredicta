@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import * as d3 from "d3";
+import * as d3 from "./d3";
 import { getTheme, useTheme } from "../../lib/theme";
 
 /** Render into an <svg> with D3 whenever deps change; clears previous content first. */
@@ -18,6 +18,7 @@ export function useD3(render: (svg: d3.Selection<SVGSVGElement, unknown, null, u
 }
 
 const FALLBACK = {
+  surface: "#ffffff",
   ink: "#0f172a",
   ink2: "#475569",
   ink3: "#646d7b",
@@ -35,6 +36,7 @@ type ChartColour = keyof typeof FALLBACK;
 
 /** CSS variable behind each chart colour (index.css sets both themes). */
 const VARS: Record<ChartColour, string> = {
+  surface: "--color-surface",
   ink: "--color-ink",
   ink2: "--color-ink-2",
   ink3: "--color-ink-3",

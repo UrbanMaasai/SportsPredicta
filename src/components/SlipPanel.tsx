@@ -170,6 +170,7 @@ export function SlipPanel({
             )}
           </p>
         )}
+        <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="meta text-left">
@@ -204,6 +205,7 @@ export function SlipPanel({
             ))}
           </tbody>
         </table>
+        </div>
         <p className="meta border-t border-line px-4 py-2">
           {tiered
             ? t("Tick legs under Exclude to target a sub-jackpot. Pools are editable — set them from the live coupon.")

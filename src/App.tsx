@@ -231,6 +231,8 @@ export default function App() {
     setNotice(auth.user ? t("Saved “{name}” to your account.", { name }) : t("Saved “{name}” on this device.", { name }));
   };
 
+  /** Lines of a reduced slip just restored, so Reduce opens on the same guarantee. */
+  const [reducedLines, setReducedLines] = useState<string[] | undefined>();
   const [oddsBusy, setOddsBusy] = useState(false);
   // On phones the slip panel sits below every match card; a bar pinned to the bottom keeps the cost in view.
   const phone = useMediaQuery("(max-width: 639px)");
@@ -413,7 +415,7 @@ export default function App() {
         {view === "coupon" && <WelcomeGuide hasSlips={auth.slips.length > 0} onImport={() => modals.open("import")} />}
 
         {view === "coupon" && (
-          <div className="grid gap-5 xl:grid-cols-[1fr_340px]">
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_340px]">
             <section className="panel min-w-0">
               <div className="border-b border-line px-4 py-3">
                 <StrategyBar
@@ -506,7 +508,15 @@ export default function App() {
             current={selections}
           />}
         {modals.isOpen("hedge") && <HedgeModal open onClose={modals.close} fixtures={fixtures} rules={rules} onUse={(s) => actions.setSelections(s)} />}
-        {modals.isOpen("reduce") && <ReducedModal open onClose={modals.close} fixtures={fixtures} selections={selections} rules={rules} onSave={saveReduced} />}
+        {modals.isOpen("reduce") && <ReducedModal
+            open
+            onClose={() => (modals.close(), setReducedLines(undefined))}
+            fixtures={fixtures}
+            selections={selections}
+            rules={rules}
+            onSave={saveReduced}
+            savedLines={reducedLines}
+          />}
         {modals.isOpen("simulate") && <SimulatorModal open onClose={modals.close} fixtures={fixtures} selections={selections} excluded={excluded} rules={rules} />}
         {modals.isOpen("backtest") && <BacktestModal open onClose={modals.close} kind={kind} />}
         {modals.isOpen("drift") && <DriftModal open onClose={modals.close} fixtures={fixtures} initialId={modals.fixtureId} />}
@@ -532,7 +542,15 @@ export default function App() {
             onClose={modals.close}
             slips={auth.slips}
             currentCouponId={coupon.id}
-            onRestore={(s) => actions.restoreSlip(s.selections, s.excluded, s.strategy)}
+            onRestore={(s) => {
+              actions.restoreSlip(s.selections, s.excluded, s.strategy);
+              // A reduced system plays only some lines of these picks: show them again in Reduce, and say so.
+              if (s.lines?.length) {
+                setReducedLines(s.lines);
+                setNotice(t("Restored the picks behind “{name}”. The slip panel shows the full slip; its {n} reduced lines are in Reduce.", { name: s.name, n: s.lines.length }));
+                setTimeout(() => modals.open("reduce"), 0);
+              }
+            }}
             runs={auth.runs.filter((r) => r.kind === kind)}
             onReapply={(r) => generate(r.strategy, r.doubles)}
             onDelete={auth.remove}

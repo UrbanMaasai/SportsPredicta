@@ -21,4 +21,14 @@ describe("language switch", () => {
     await userEvent.click(screen.getAllByRole("button", { name: "Tiketi" })[0]);
     expect(await screen.findByRole("dialog", { name: "Tiketi zilizohifadhiwa" })).toBeInTheDocument();
   });
+
+  it("has a one-tap switch in the top bar for phones, and loads Kiswahili only when chosen", async () => {
+    render(<App />);
+    expect(screen.queryByRole("button", { name: "Tengeneza" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Kiswahili" }));
+    expect(await screen.findAllByRole("button", { name: /^Tengeneza$/ })).not.toHaveLength(0);
+    await userEvent.click(screen.getByRole("button", { name: "English" }));
+    expect(await screen.findAllByRole("button", { name: /^Generate$/ })).not.toHaveLength(0);
+    expect(localStorage.getItem("sp.lang.v1")).toBe("en");
+  });
 });

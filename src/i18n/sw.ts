@@ -736,6 +736,8 @@ export const SW: Record<string, string> = {
   "Each code is its own ticket. Save the system as a slip to mark it placed: Bankroll then counts only these lines, and Results grades them.":
     "Kila msimbo ni tiketi yake. Hifadhi mfumo kama tiketi ili kuweka alama imewekwa: Bajeti itahesabu mistari hii tu, na Matokeo yataipima.",
   "Save as slip": "Hifadhi kama tiketi",
+  "Restored the picks behind “{name}”. The slip panel shows the full slip; its {n} reduced lines are in Reduce.":
+    "Machaguo ya “{name}” yamerejeshwa. Paneli ya tiketi inaonyesha tiketi kamili; mistari yake {n} iliyopunguzwa iko kwenye Punguza.",
   "Saved to Slips": "Imehifadhiwa kwenye Tiketi",
   "Reduced {tier}/{legs} · {n} lines": "Iliyopunguzwa {tier}/{legs} · mistari {n}",
 

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
-import { SW, SW_PATTERNS } from "./sw";
+
+type Dictionary = { SW: Record<string, string>; SW_PATTERNS: [RegExp, string][] };
 
 /**
  * English / Kiswahili. The English text is the key: `t("Generate")` shows "Generate" in English and the Swahili
@@ -8,6 +9,9 @@ import { SW, SW_PATTERNS } from "./sw";
  *
  * Exports (SMS codes, Telegram, CSV, the printed ticket) stay in English: they are shared with others and the
  * SMS format is fixed by SportPesa.
+ *
+ * The Kiswahili dictionary is a separate download, fetched only when Kiswahili is chosen (most visitors use
+ * English and never need it). Until it arrives text shows in English, then everything re-renders.
  */
 export type Lang = "en" | "sw";
 export const LANGS: { value: Lang; label: string; name: string }[] = [
@@ -31,6 +35,22 @@ function initial(): Lang {
 let current: Lang = initial();
 if (typeof document !== "undefined") document.documentElement.lang = current;
 
+let dict: Dictionary | null = null;
+let loading: Promise<void> | null = null;
+/** Fetch the Kiswahili dictionary (once); resolves when translations are available. */
+export function loadKiswahili(): Promise<void> {
+  loading ??= import("./sw")
+    .then((m) => {
+      dict = m;
+      listeners.forEach((l) => l());
+    })
+    .catch(() => {
+      loading = null; // offline or a failed chunk: try again on the next switch
+    });
+  return loading;
+}
+if (current === "sw") void loadKiswahili();
+
 export function getLang(): Lang {
   return current;
 }
@@ -38,6 +58,7 @@ export function getLang(): Lang {
 export function setLang(lang: Lang): void {
   if (lang === current) return;
   current = lang;
+  if (lang === "sw") void loadKiswahili();
   try {
     localStorage.setItem(KEY, lang);
   } catch {
@@ -59,7 +80,7 @@ const fill = (s: string, vars?: Vars) => (vars ? s.replace(/\{(\w+)\}/g, (m, k) 
 
 /** Translate an English UI string into the current (or given) language. */
 export function translate(en: string, vars?: Vars, lang: Lang = current): string {
-  return fill(lang === "sw" ? (SW[en] ?? en) : en, vars);
+  return fill(lang === "sw" && dict ? (dict.SW[en] ?? en) : en, vars);
 }
 
 /** `translate` with a singular and plural English form, chosen by `n` (which also fills `{n}`). */
@@ -72,7 +93,8 @@ export function plural(n: number, one: string, many: string, vars?: Vars, lang: 
  * ("Leg 3 has no pick."), by matching it against known patterns. Unknown messages are returned as they are.
  */
 export function translateMessage(message: string, lang: Lang = current): string {
-  if (lang !== "sw") return message;
+  if (lang !== "sw" || !dict) return message;
+  const { SW, SW_PATTERNS } = dict;
   const one = (text: string): string | null => {
     if (SW[text]) return SW[text];
     for (const [re, sw] of SW_PATTERNS) {
@@ -93,9 +115,13 @@ function subscribe(cb: () => void) {
   return () => listeners.delete(cb);
 }
 
-/** Current language; components re-render when it changes. */
+/** Changes when the language changes or the dictionary arrives, so subscribers re-render with translations. */
+const snapshot = () => `${current}:${dict ? 1 : 0}`;
+
+/** Current language; components re-render when it changes (and when the Kiswahili dictionary has loaded). */
 export function useLang(): Lang {
-  return useSyncExternalStore(subscribe, getLang, getLang);
+  useSyncExternalStore(subscribe, snapshot, snapshot);
+  return current;
 }
 
 /** `t(english, vars)` bound to the current language. */
@@ -107,5 +133,6 @@ export function useT(): (en: string, vars?: Vars) => string {
 /** For tests: switch language and notify subscribers. */
 export function resetLangForTests(lang: Lang = "en") {
   current = lang;
+  if (lang === "sw") void loadKiswahili();
   listeners.forEach((l) => l());
 }

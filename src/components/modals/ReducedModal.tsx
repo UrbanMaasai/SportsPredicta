@@ -22,6 +22,7 @@ export function ReducedModal({
   selections,
   rules,
   onSave,
+  savedLines,
 }: {
   open: boolean;
   onClose: () => void;
@@ -30,17 +31,25 @@ export function ReducedModal({
   rules: JackpotRules;
   /** Save these lines as a slip (so it can be marked placed, counted in Bankroll and graded in Results). */
   onSave?: (lines: string[], guaranteed: number) => void;
+  /** A saved reduced slip's lines: open on the guarantee that produced them, and mark it as already saved. */
+  savedLines?: string[];
 }) {
   const t = useT();
   const lowest = rules.subTiers.length ? Math.min(...rules.subTiers) : rules.legs;
   const open_ = fixtures.filter((f) => (selections[f.id]?.length ?? 0) > 1).length;
   // A radius is useful only if its guaranteed tier still pays.
   const radii = [1, 2].filter((r) => r < open_ && rules.legs - r >= lowest);
-  const [radius, setRadius] = useState(1);
+  // The search is deterministic, so the saved lines are found again from the same picks and guarantee.
+  const [radius, setRadius] = useState(() => {
+    if (!savedLines?.length) return 1;
+    const key = [...savedLines].sort().join();
+    const match = [1, 2].find((x) => reduceSlip(selections, fixtures, rules, x)?.lines.map((l) => l.join("")).sort().join() === key);
+    return match ?? 1;
+  });
   const r = radii.includes(radius) ? radius : radii[0];
   const system = useMemo(() => (r ? reduceSlip(selections, fixtures, rules, r) : null), [selections, fixtures, rules, r]);
   const [copied, setCopied] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState(() => Boolean(savedLines?.length));
   const codes = system ? system.lines.map((line) => `${rules.smsPrefix}#${line.join("")}`) : [];
 
   const body = () => {

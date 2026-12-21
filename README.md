@@ -103,6 +103,8 @@ Kiswahili the first time. Every screen and dialog is translated, including error
 codes, Telegram text, CSV, JSON and the printed ticket) stay in English, because they are shared with others and the SMS format
 is fixed by SportPesa. Background notifications (coupon closing, results found) follow the chosen language.
 
+The dictionary is a separate download, fetched only when Kiswahili is chosen (phones get a one-tap SW/EN button in the top bar), so English visitors never load it.
+
 Translations live in `src/i18n/sw.ts`, keyed by the English text. A test fails if any text shown through `t()` has no Kiswahili
 entry, or if a placeholder such as `{n}` is missing from a translation. The Kiswahili was written for this app and should be
 reviewed by a native speaker; corrections only need edits to `sw.ts`.
