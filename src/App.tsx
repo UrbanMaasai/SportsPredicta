@@ -566,7 +566,7 @@ export default function App() {
               auth.save(next);
               setNotice(shares ? `“${s.name}” is split ${shares.total} ways; ${shares.mine} share${shares.mine === 1 ? " is" : "s are"} yours.` : `“${s.name}” is no longer shared.`);
             }}
-            onRestored={(text) => (auth.reloadLocal(), setNotice(text))}
+            onRestored={(text) => (auth.reloadLocal(), setPrizes(loadPrizes()), setNotice(text))}
             syncLabel={
               auth.user
                 ? t("Synced to Firestore as {who}", { who: auth.user.email ?? auth.user.displayName ?? "" }) + (auth.syncError ? ` · ${t("sync error:")} ${auth.syncError}` : "")

@@ -3,7 +3,7 @@ import { applyFetchedResults } from "../domain/results";
 import { RULES } from "../domain/jackpot";
 import { safeSources, type SourceLink } from "../domain/parser";
 import { api } from "./api";
-import { saveRoundResults, type StoredRound } from "./storage";
+import { loadRounds, saveRoundResults, type StoredRound } from "./storage";
 
 const KEY = "sp.automation.v1";
 
@@ -82,16 +82,20 @@ export interface FetchedRound {
  * Look up full-time scores and published payouts for a stored round and save them. Fills only legs you haven't
  * entered and payouts you haven't set; only kicked-off matches with a final score count. Shared by the Results
  * dialog and the automatic check.
+ *
+ * The search can take up to a minute, so the round is read again from storage once it returns: anything entered
+ * in the meantime (by hand, or by another lookup) is kept, and only what is still empty is filled.
  */
 export async function fetchRoundResults(round: StoredRound, now = Date.now()): Promise<FetchedRound> {
   const rules = RULES[round.coupon.kind];
   const fx = round.coupon.fixtures;
   const raw = await api.results(round.coupon.kind, fx.map((f) => ({ home: f.home, away: f.away, kickoff: f.kickoff })));
   const got = applyFetchedResults(raw, fx, [rules.legs, ...rules.subTiers], now);
-  const fresh = Object.fromEntries(Object.entries(got.results).filter(([id]) => !round.results[id]));
-  const freshPayouts = Object.fromEntries(Object.entries(got.payouts).filter(([t]) => !round.payouts[Number(t)]));
-  const results = { ...round.results, ...fresh };
-  const rounds = saveRoundResults(round.coupon.id, results, { ...round.payouts, ...freshPayouts });
+  const latest = loadRounds()[round.coupon.id] ?? round;
+  const fresh = Object.fromEntries(Object.entries(got.results).filter(([id]) => !latest.results[id]));
+  const freshPayouts = Object.fromEntries(Object.entries(got.payouts).filter(([t]) => !latest.payouts[Number(t)]));
+  const results = { ...latest.results, ...fresh };
+  const rounds = saveRoundResults(round.coupon.id, results, { ...latest.payouts, ...freshPayouts });
   return {
     rounds,
     filled: Object.keys(fresh).length,

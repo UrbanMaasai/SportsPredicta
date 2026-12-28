@@ -1,6 +1,7 @@
 import type { Coupon, JackpotKind, Selections, Slip, StrategyId, StrategyRun } from "../domain/types";
 import { pruneHistory, type OddsHistory } from "../domain/drift";
 import type { Results } from "../domain/results";
+import { DEFAULT_PRIZES, RULES, type PrizeTable } from "../domain/jackpot";
 
 const KEY_SESSION = "sp.session.v1";
 const KEY_SLIPS = "sp.slips.v1";
@@ -55,8 +56,9 @@ export function saveSession(s: Session): void {
 }
 
 export function loadLocalSlips(): Slip[] {
-  const s = safeGet<Slip[]>(KEY_SLIPS);
-  return Array.isArray(s) ? s : [];
+  const s = safeGet<unknown[]>(KEY_SLIPS);
+  // Older or hand-edited entries that the screens can't use are left out rather than crashing a dialog.
+  return Array.isArray(s) ? repairAll(s) : [];
 }
 
 export function saveLocalSlip(slip: Slip): Slip[] {
@@ -219,10 +221,51 @@ export interface RestoreSummary {
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
-const isSlip = (v: unknown): v is Slip =>
-  isObj(v) && typeof v.id === "string" && (v.kind === "MJP17" || v.kind === "MID13") && typeof v.couponId === "string" && isObj(v.selections) && typeof v.updatedAt === "string" &&
-  Object.values(v.selections).every((p) => Array.isArray(p) && p.every((o) => o === "1" || o === "X" || o === "2")) &&
-  (v.lines === undefined || (Array.isArray(v.lines) && v.lines.length > 0 && v.lines.every((l) => typeof l === "string" && /^[1X2]+$/.test(l))));
+const STRATEGY_IDS = new Set(["favorites", "balanced", "bold", "custom"]);
+/**
+ * A slip the screens can use as it is. Restoring one puts its `excluded` and `strategy` straight into the jackpot
+ * state and grades its `lines` leg by leg, so those must be well formed too, not only the picks.
+ */
+export const isSlip = (v: unknown): v is Slip =>
+  isObj(v) &&
+  typeof v.name === "string" &&
+  typeof v.strategy === "string" &&
+  STRATEGY_IDS.has(v.strategy) &&
+  Array.isArray(v.excluded) &&
+  v.excluded.every((x) => typeof x === "string") &&
+  hasSlipCore(v);
+
+/** The parts of a slip that can't be guessed: identity, jackpot, picks and any reduced lines. */
+function hasSlipCore(v: Record<string, unknown>): boolean {
+  return (
+    typeof v.id === "string" &&
+    (v.kind === "MJP17" || v.kind === "MID13") &&
+    typeof v.couponId === "string" &&
+    typeof v.updatedAt === "string" &&
+    isObj(v.selections) &&
+    Object.values(v.selections).every((p) => Array.isArray(p) && p.every((o) => o === "1" || o === "X" || o === "2")) &&
+    (v.lines === undefined ||
+      (Array.isArray(v.lines) &&
+        v.lines.length > 0 &&
+        v.lines.every((l) => typeof l === "string" && l.length === RULES[v.kind as JackpotKind].legs && /^[1X2]+$/.test(l))))
+  );
+}
+
+/**
+ * A stored or restored slip made usable: a missing name, strategy or exclusion list (older or hand-edited data)
+ * gets a safe default instead of losing the slip; one whose picks, jackpot or reduced lines are wrong is left out.
+ */
+export function repairSlip(v: unknown): Slip | null {
+  if (!isObj(v) || !hasSlipCore(v)) return null;
+  const fixed = {
+    ...v,
+    name: typeof v.name === "string" && v.name.trim() ? v.name : "Slip",
+    strategy: typeof v.strategy === "string" && STRATEGY_IDS.has(v.strategy) ? v.strategy : "custom",
+    excluded: Array.isArray(v.excluded) ? v.excluded.filter((x): x is string => typeof x === "string") : [],
+  };
+  return isSlip(fixed) ? fixed : null;
+}
+const repairAll = (list: unknown[]) => list.map(repairSlip).filter((s): s is Slip => s !== null);
 const isRun = (v: unknown): v is StrategyRun => isObj(v) && typeof v.id === "string" && typeof v.at === "string" && typeof v.strategy === "string";
 const isPrice = (n: unknown) => typeof n === "number" && Number.isFinite(n) && n > 1;
 /** A stored fixture must have the fields the screens format: text names and kickoff, numeric odds, list-shaped form. */
@@ -249,13 +292,28 @@ const isRound = (v: unknown): v is StoredRound =>
   isObj(v.results) &&
   Object.values(v.results).every((r) => r === "1" || r === "X" || r === "2");
 
+/** Prize pools from a backup: tier → non-negative KES, at least one tier. */
+function validPools(v: unknown): Record<number, number> | null {
+  if (!isObj(v)) return null;
+  const out: Record<number, number> = {};
+  for (const [k, n] of Object.entries(v)) {
+    const tier = Number(k);
+    if (!Number.isInteger(tier) || tier < 1 || typeof n !== "number" || !Number.isFinite(n) || n < 0) return null;
+    out[tier] = n;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+const samePools = (a: Record<number, number> | undefined, b: Record<number, number>) =>
+  !!a && Object.keys(a).length === Object.keys(b).length && Object.entries(b).every(([k, v]) => a[Number(k)] === v);
+
 /**
  * Merge a backup into this device. Nothing is deleted: slips and rounds keep whichever copy was updated
  * last, strategy history is combined, and settings only fill in what this device doesn't have.
  */
 export function restoreBackup(input: unknown): RestoreSummary {
   if (!isObj(input) || input.schema !== BACKUP_SCHEMA) throw new Error("This isn't a SportsPredicta backup file.");
-  const slips = (Array.isArray(input.slips) ? input.slips : []).filter(isSlip);
+  const slips = repairAll(Array.isArray(input.slips) ? input.slips : []);
   const runs = (Array.isArray(input.runs) ? input.runs : []).filter(isRun);
   const rounds = Object.values(isObj(input.rounds) ? input.rounds : {}).filter(isRound);
 
@@ -286,8 +344,21 @@ export function restoreBackup(input: unknown): RestoreSummary {
     saveBankroll({ monthlyLimit: limit });
     settings = true;
   }
-  if (safeGet(KEY_PRIZES) === null && isObj(input.prizes)) {
-    safeSet(KEY_PRIZES, input.prizes);
+  // Prize pools: the app saves the defaults on first start, so "this device has none" means "still the defaults".
+  // A jackpot's pools are taken from the backup only then, so figures entered on this device are never replaced.
+  const incoming = isObj(input.prizes) ? input.prizes : {};
+  const local = { ...DEFAULT_PRIZES, ...(safeGet<Record<string, PrizeTable>>(KEY_PRIZES) ?? {}) } as Record<JackpotKind, PrizeTable>;
+  let prizesChanged = false;
+  for (const kind of Object.keys(DEFAULT_PRIZES) as JackpotKind[]) {
+    const pools = validPools(isObj(incoming[kind]) ? (incoming[kind] as Record<string, unknown>).pools : undefined);
+    const untouched = samePools(local[kind]?.pools, DEFAULT_PRIZES[kind].pools);
+    if (pools && untouched && !samePools(pools, DEFAULT_PRIZES[kind].pools)) {
+      local[kind] = { pools };
+      prizesChanged = true;
+    }
+  }
+  if (prizesChanged) {
+    safeSet(KEY_PRIZES, local);
     settings = true;
   }
   return { slips: slipCount, runs: runCount, rounds: roundCount, settings };
