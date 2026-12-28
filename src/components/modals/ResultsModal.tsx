@@ -96,9 +96,15 @@ export function ResultsModal({
     }
   };
 
-  const update = (results: Results, payouts = round?.payouts ?? {}) => {
+  /**
+   * Apply an edit to the round as it is saved now, not as this dialog last saw it, so results an automatic lookup
+   * saved in the meantime aren't erased by an unrelated edit.
+   */
+  const update = (edit: (cur: { results: Results; payouts: Record<number, number> }) => { results: Results; payouts: Record<number, number> }) => {
     if (!round) return;
-    setRounds(saveRoundResults(round.coupon.id, results, payouts));
+    const cur = loadRounds()[round.coupon.id] ?? round;
+    const next = edit({ results: cur.results, payouts: cur.payouts });
+    setRounds(saveRoundResults(round.coupon.id, next.results, next.payouts));
   };
 
   const rows: GradedRow[] = useMemo(() => {
@@ -166,12 +172,14 @@ export function ResultsModal({
                             type="button"
                             aria-pressed={round.results[f.id] === o}
                             disabled={!started(f)}
-                            onClick={() => {
-                              const next = { ...round.results };
-                              if (next[f.id] === o) delete next[f.id];
-                              else next[f.id] = o;
-                              update(next);
-                            }}
+                            onClick={() =>
+                              update((cur) => {
+                                const next = { ...cur.results };
+                                if (next[f.id] === o) delete next[f.id];
+                                else next[f.id] = o;
+                                return { results: next, payouts: cur.payouts };
+                              })
+                            }
                           >
                             <span className="num">{o}</span>
                           </button>
@@ -231,7 +239,7 @@ export function ResultsModal({
                     const playable = Object.fromEntries(
                       Object.entries(parsed.results).filter(([id]) => started(round.coupon.fixtures.find((f) => f.id === id)!)),
                     );
-                    update({ ...round.results, ...playable });
+                    update((cur) => ({ results: { ...cur.results, ...playable }, payouts: cur.payouts }));
                     setUnmatched(parsed.unmatched);
                     setNotStarted(Object.keys(parsed.results).length - Object.keys(playable).length);
                   }}
@@ -265,7 +273,10 @@ export function ResultsModal({
                         className="input num h-7 w-36 text-right"
                         value={round.payouts[t] ?? ""}
                         placeholder="KES"
-                        onChange={(e) => update(round.results, { ...round.payouts, [t]: Math.max(0, Number(e.target.value) || 0) })}
+                        onChange={(e) => {
+                          const value = Math.max(0, Number(e.target.value) || 0);
+                          update((cur) => ({ results: cur.results, payouts: { ...cur.payouts, [t]: value } }));
+                        }}
                         aria-label={tr("Prize per line for {n} correct", { n: t })}
                       />
                     </label>

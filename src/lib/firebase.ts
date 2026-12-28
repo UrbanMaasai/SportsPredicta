@@ -1,4 +1,5 @@
 import type { Slip, StrategyRun } from "../domain/types";
+import { repairSlip } from "./storage";
 
 /**
  * Firebase Auth (Google sign-in) + Firestore slip storage. The SDK is only downloaded when
@@ -82,7 +83,8 @@ export async function remoteSaveSlip(uid: string, slip: Slip): Promise<void> {
 export async function remoteListSlips(uid: string): Promise<Slip[]> {
   const { db, fs } = await getSdk();
   const snap = await fs.getDocs(fs.query(fs.collection(db, "users", uid, "slips"), fs.orderBy("updatedAt", "desc")));
-  return snap.docs.map((d) => d.data() as Slip);
+  // Same check as local storage: a damaged or older cloud copy must not crash the slips screens.
+  return snap.docs.map((d) => repairSlip(d.data())).filter((s): s is Slip => s !== null);
 }
 
 export async function remoteDeleteSlip(uid: string, id: string): Promise<void> {
