@@ -54,13 +54,20 @@ function ticket(
  * - Draw hedge: the banker with draw-zone and uncertain legs flipped to include X.
  * - High payout: contrarian value picks for top-heavy payouts.
  */
-export function buildPortfolio(fixtures: Fixture[], rules: JackpotRules, doublesPerTicket = 3): PortfolioTicket[] {
+export function buildPortfolio(
+  fixtures: Fixture[],
+  rules: JackpotRules,
+  doublesPerTicket = 3,
+  /** Legs excluded for a sub-jackpot: never doubled on any ticket (a double there only doubles the cost). */
+  excluded: string[] = [],
+): PortfolioTicket[] {
   const d = Math.min(doublesPerTicket, rules.maxDoubles);
-  const banker = buildStrategy("favorites", fixtures, d);
+  const counted = fixtures.filter((f) => !excluded.includes(f.id));
+  const banker = buildStrategy("favorites", fixtures, d, {}, excluded);
 
   const draw: Selections = {};
   const drawLegs = new Set(
-    [...fixtures.filter((f) => isDrawZone(f.odds)), ...legsByUncertainty(fixtures)].slice(0, Math.max(d, 3)).map((f) => f.id),
+    [...counted.filter((f) => isDrawZone(f.odds)), ...legsByUncertainty(counted)].slice(0, Math.max(d, 3)).map((f) => f.id),
   );
   for (const f of fixtures) {
     const b = banker[f.id];
@@ -72,7 +79,7 @@ export function buildPortfolio(fixtures: Fixture[], rules: JackpotRules, doubles
   }
   const drawFixed = trimDoubles(draw, fixtures, rules.maxDoubles);
 
-  const payout = applyDoubles(buildStrategy("bold", fixtures, 0), fixtures, Math.max(0, d - 1));
+  const payout = applyDoubles(buildStrategy("bold", fixtures, 0), counted, Math.max(0, d - 1));
 
   return [
     ticket("banker", "Banker", "Favourites with doubles on the shakiest legs.", banker, fixtures, rules),

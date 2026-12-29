@@ -132,6 +132,8 @@ Probabilities are estimates. Nothing here guarantees a winning ticket. Bet respo
 - **Network-only:** `/api/*` is never cached. Live search, OCR, fetching results and cloud sync need a connection, and say so when offline.
 - **Updates:** a new deploy installs in the background, and the app offers *Reload to update*. It never switches versions mid-session on its own. `sw.js` and the manifest are served with `Cache-Control: no-cache`, and `/assets/*` as immutable.
 
+On Android, once the welcome guide is dismissed, an **Install** banner offers to add the app to the home screen (shown only when the phone supports it, until installed or dismissed). With the phone's **Data Saver** on, the app skips downloading every dialog in the background; each still loads, and is cached for offline use, the first time it is opened.
+
 ## Resilience
 
 - If the first match of the current coupon kicks off while the app is open, a notice says the coupon has closed and offers to import the next round.

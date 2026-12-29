@@ -804,6 +804,13 @@ export const SW: Record<string, string> = {
   "leg {leg} {pick} {from} → {to} (more likely)": "mechi {leg} {pick} {from} → {to} (uwezekano mkubwa zaidi)",
   "Odds moved on your picks": "Odds zimebadilika kwenye machaguo yako",
 
+  // Install
+  "Install SportsPredicta": "Sakinisha SportsPredicta",
+  "Add it to your home screen: it opens straight away and works offline, like an app.":
+    "Iweke kwenye skrini yako ya mwanzo: inafunguka mara moja na inafanya kazi bila mtandao, kama programu.",
+  Install: "Sakinisha",
+  "Not now": "Si sasa",
+
   // Charts
   Attack: "Mashambulizi",
   Defence: "Ulinzi",

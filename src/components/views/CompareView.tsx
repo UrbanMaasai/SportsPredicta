@@ -10,15 +10,18 @@ export function CompareView({
   fixtures,
   maxDoubles,
   onApplyHedges,
+  excluded = [],
 }: {
   fixtures: Fixture[];
   maxDoubles: number;
   onApplyHedges: (sel: Selections) => void;
+  excluded?: string[];
 }) {
   const t = useT();
   const rows = compareStrategies(fixtures);
   const agree = rows.filter((r) => r.agree).length;
-  const hedges = rows.filter((r) => r.hedge);
+  // A leg excluded for a sub-jackpot doesn't have to be right, so hedging it would only double the cost.
+  const hedges = rows.filter((r) => r.hedge && !excluded.includes(r.fixture.id));
 
   const applyHedges = () => {
     // When disagreements exceed the double-chance cap, hedge the least predictable legs first.

@@ -14,15 +14,18 @@ export function HedgeModal({
   fixtures,
   rules,
   onUse,
+  excluded = [],
 }: {
   open: boolean;
   onClose: () => void;
   fixtures: Fixture[];
   rules: JackpotRules;
   onUse: (sel: Selections, name: string) => void;
+  /** Legs excluded for a sub-jackpot; tickets never double them. */
+  excluded?: string[];
 }) {
   const [doubles, setDoubles] = useState(3);
-  const tickets = useMemo(() => buildPortfolio(fixtures, rules, doubles), [fixtures, rules, doubles]);
+  const tickets = useMemo(() => buildPortfolio(fixtures, rules, doubles, excluded), [fixtures, rules, doubles, excluded]);
   const cover = useMemo(() => portfolioCoverage(tickets, fixtures), [tickets, fixtures]);
   const total = tickets.reduce((s, t) => s + t.cost, 0);
   const tr = useT();
