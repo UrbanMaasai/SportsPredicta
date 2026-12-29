@@ -22,10 +22,11 @@ import { isCouponOpen } from "./domain/fixtures";
 import { useOnline, useUpdateReady } from "./lib/pwa";
 import { useMediaQuery } from "./hooks/useMediaQuery";
 import { useAutomation } from "./hooks/useAutomation";
-import { loadAutomation, saveAutomation } from "./lib/automation";
+import { loadAutomation, notify, saveAutomation } from "./lib/automation";
 import { pruneAutomation } from "./domain/automation";
 import { msg, translate, translateMessage, useT } from "./i18n";
 import { useTheme } from "./lib/theme";
+import { pickMoves } from "./domain/drift";
 import { WelcomeGuide } from "./components/WelcomeGuide";
 import { useBreak } from "./lib/breaks";
 import { BreakNotice } from "./components/ui/BreakNotice";
@@ -193,7 +194,7 @@ export default function App() {
   /** Generate a strategy slip and log the run to strategy history. */
   const generate = (strategy: StrategyId, doubles: number) => {
     actions.applyStrategy(strategy, doubles);
-    const sel = generateSlip(strategy, fixtures, doubles, selections, locked, rules.maxDoubles);
+    const sel = generateSlip(strategy, fixtures, doubles, selections, locked, rules.maxDoubles, excluded);
     const lines = combinations(sel, fixtures);
     auth.recordRun({
       id: crypto.randomUUID(),
@@ -252,6 +253,24 @@ export default function App() {
       const res = await api.odds(targets.map((f) => ({ home: f.home, away: f.away, kickoff: f.kickoff })));
       const up = applyOddsToFixtures(fixtures, targets.map((f) => f.id), res);
       if (up.filled + up.moved > 0) actions.updateCoupon({ ...coupon, fixtures: up.fixtures });
+      // Big moves on the outcomes you picked are worth saying first: they are often team news.
+      const moves = pickMoves(fixtures, up.fixtures, selections);
+      const movesText = moves.length
+        ? t("Big odds moves on your picks: {list}.", {
+            list: moves
+              .slice(0, 3)
+              .map((m) =>
+                t(m.drifted ? "leg {leg} {pick} {from} → {to} (less likely)" : "leg {leg} {pick} {from} → {to} (more likely)", {
+                  leg: m.leg,
+                  pick: m.pick === "X" ? t("the draw") : m.pick,
+                  from: m.from.toFixed(2),
+                  to: m.to.toFixed(2),
+                }),
+              )
+              .join("; "),
+          })
+        : "";
+      if (moves.length && auto) void notify(t("Odds moved on your picks"), movesText, `moves:${coupon.id}:${moves.map((m) => `${m.fixtureId}${m.to}`).join()}`);
       const left = up.fixtures.filter((f) => f.oddsMissing).length;
       const parts: string[] = [];
       if (up.filled) parts.push(t(up.filled === 1 ? "Added market odds for {n} leg" : "Added market odds for {n} legs", { n: up.filled }));
@@ -260,9 +279,11 @@ export default function App() {
       // An automatic refresh only speaks up when something changed.
       if (auto && parts.length === 0) return;
       setNotice(
-        parts.length === 0
-          ? t("No new prices found. Try again closer to kickoff.")
-          : `${auto ? t("Odds refreshed automatically:") + " " : ""}${parts.join("; ")}.${up.filled ? " " + t("Generate again to use them in your picks.") : ""}${left ? " " + t("{n} still without odds.", { n: left }) : ""}`,
+        `${movesText ? movesText + " " : ""}${
+          parts.length === 0
+            ? t("No new prices found. Try again closer to kickoff.")
+            : `${auto ? t("Odds refreshed automatically:") + " " : ""}${parts.join("; ")}.${up.filled ? " " + t("Generate again to use them in your picks.") : ""}${left ? " " + t("{n} still without odds.", { n: left }) : ""}`
+        }`,
       );
     } catch (e) {
       if (!auto) setNotice(translateMessage((e as Error).message));

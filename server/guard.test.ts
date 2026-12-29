@@ -246,3 +246,17 @@ describe("upstream errors", () => {
     expect((await r.json()).error).toBe("Request body is not valid JSON.");
   });
 });
+
+describe("jackpot kind", () => {
+  it("rejects names every object inherits, so they never reach Gemini", async () => {
+    const fetchPrizePools = vi.fn(async () => ({ pools: {}, sources: [] }));
+    const scrapeLive = vi.fn(async () => ({ fixtures: [], sources: [] }));
+    const post = await start({ fetchPrizePools, scrapeLive, rateLimitPerMinute: 100 });
+    for (const kind of ["constructor", "toString", "__proto__", "hasOwnProperty"]) {
+      expect((await post("/fixtures/prizes", { kind })).status).toBe(400);
+      expect((await post("/fixtures/live", { kind })).status).toBe(400);
+    }
+    expect(fetchPrizePools).not.toHaveBeenCalled();
+    expect(scrapeLive).not.toHaveBeenCalled();
+  });
+});

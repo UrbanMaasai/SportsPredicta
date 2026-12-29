@@ -132,7 +132,7 @@ export function toJson(coupon: Coupon, selections: Selections, rules: JackpotRul
   };
 }
 
-function csvCell(v: string | number): string {
+export function csvCell(v: string | number): string {
   // Team names can come from imported coupons or share links. Text starting with = + - @ (or a tab or carriage
   // return) would run as a formula when the CSV is opened in a spreadsheet, so it is prefixed with an apostrophe.
   const s = typeof v === "string" && /^[=+\-@\t\r]/.test(v) ? `'${v}` : String(v);

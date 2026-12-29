@@ -154,7 +154,7 @@ export function useJackpot() {
           ...s,
           strategy,
           doubles,
-          selections: generateSlip(strategy, s.coupon.fixtures, doubles, s.selections, s.locked ?? [], RULES[kind].maxDoubles),
+          selections: generateSlip(strategy, s.coupon.fixtures, doubles, s.selections, s.locked ?? [], RULES[kind].maxDoubles, s.excluded),
         })),
       toggleLock: (fixtureId: string) =>
         edit((s) => {

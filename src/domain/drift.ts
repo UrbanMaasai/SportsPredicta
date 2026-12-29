@@ -1,4 +1,5 @@
-import type { Fixture, Odds } from "./types";
+import type { Fixture, Odds, Outcome, Selections } from "./types";
+import { oddsFor } from "./odds";
 import { hash, rng } from "./random";
 
 export interface OddsSnapshot {
@@ -113,4 +114,38 @@ export function driftSeries(f: Fixture, observed: OddsSnapshot[] = [], now = new
   const last = series.at(-1)!;
   if (!sameOdds(last.odds, f.odds)) series.push({ at: now.toISOString(), odds: f.odds, observed: true });
   return series;
+}
+
+export interface PickMove {
+  leg: number;
+  fixtureId: string;
+  outcome: Outcome;
+  /** Team name, or "X" for the draw. */
+  pick: string;
+  from: number;
+  to: number;
+  /** Price went up: the market now rates the pick less likely. */
+  drifted: boolean;
+}
+
+/**
+ * Big price moves on the outcomes you picked, between two versions of the same coupon (before and after an odds
+ * refresh). A move of `threshold` (15% by default) or more is often team news. Legs without real odds before are
+ * skipped: their first prices are not a move. Largest moves first.
+ */
+export function pickMoves(before: Fixture[], after: Fixture[], selections: Selections, threshold = 0.15): PickMove[] {
+  const old = new Map(before.map((f) => [f.id, f]));
+  const moves: PickMove[] = [];
+  for (const f of after) {
+    const b = old.get(f.id);
+    if (!b || b.oddsMissing || f.oddsMissing) continue;
+    for (const o of selections[f.id] ?? []) {
+      const from = oddsFor(b.odds, o);
+      const to = oddsFor(f.odds, o);
+      if (from > 1 && to > 1 && Math.abs(to / from - 1) >= threshold) {
+        moves.push({ leg: f.leg, fixtureId: f.id, outcome: o, pick: o === "1" ? f.home : o === "2" ? f.away : "X", from, to, drifted: to > from });
+      }
+    }
+  }
+  return moves.sort((a, b) => Math.abs(b.to / b.from - 1) - Math.abs(a.to / a.from - 1));
 }
