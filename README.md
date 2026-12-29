@@ -62,6 +62,7 @@ Lines = ∏|Sᵢ| (the product of picks per leg). Cost = lines × stake. All rul
 - **Share a result**: in Results, each settled slip has **Share**, which opens WhatsApp with its score, any prize and a tick or cross per match.
 - **Charts** draw at the width they are shown at (whole-number axis steps, readable labels on phones and wide screens alike).
 - **Welcome guide**: first-time visitors see three steps (load the coupon, generate picks, check and send) until they press **Got it**; people who already have saved slips never see it.
+- **Share a reduced system**: in Reduce, **Copy link** (and the WhatsApp message) carries the picks and the chosen guarantee; opening it shows everyone the same lines (the search is deterministic). Only accepted where the guarantee is a tier that jackpot pays.
 - **Match notes**: write your own notes (team news, injuries, tips) in match details. They are saved with the coupon on this device and shown under the teams in the grid.
 - **Locked picks**: the padlock beside a leg's picks (or **Lock pick** on phones) keeps that leg as you set it. Generate, the budget optimiser, hedge tickets, consensus and compare all leave locked legs alone; doubles go on the other legs, and a locked double counts towards the doubles cap. Locks are saved with the session and undoable; **Unlock all** clears them.
 - **Compare view**: conservative vs bold matrix. Disagreements are flagged as hedging opportunities and can be applied as doubles.

@@ -25,6 +25,7 @@ export function ReducedModal({
   rules,
   onSave,
   savedLines,
+  linkFor,
 }: {
   open: boolean;
   onClose: () => void;
@@ -35,6 +36,8 @@ export function ReducedModal({
   onSave?: (lines: string[], guaranteed: number) => void;
   /** A saved reduced slip's lines: open on the guarantee that produced them, and mark it as already saved. */
   savedLines?: string[];
+  /** A share link that opens these picks with this reduced system (guarantee 1 or 2 wrong at most). */
+  linkFor?: (radius: 1 | 2) => string;
 }) {
   const t = useT();
   const lowest = rules.subTiers.length ? Math.min(...rules.subTiers) : rules.legs;
@@ -53,6 +56,7 @@ export function ReducedModal({
   const [copied, setCopied] = useState(false);
   const onBreak = useBreak();
   const [saved, setSaved] = useState(() => Boolean(savedLines?.length));
+  const [linkCopied, setLinkCopied] = useState(false);
   const codes = system ? system.lines.map((line) => `${rules.smsPrefix}#${line.join("")}`) : [];
 
   const body = () => {
@@ -155,13 +159,26 @@ export function ReducedModal({
                   cost: kes(system.lines.length * rules.stake),
                   tier: system.guaranteed,
                   legs: rules.legs,
-                })}\n\n${codes.join("\n")}\n\n📲 SMS ${SMS_SHORTCODE}`,
+                })}\n\n${codes.join("\n")}\n\n📲 SMS ${SMS_SHORTCODE}${linkFor ? `\n\n🔗 Open in SportsPredicta: ${linkFor(r as 1 | 2)}` : ""}`,
               )}
               target="_blank"
               rel="noreferrer"
             >
               WhatsApp
             </a>
+            {linkFor && (
+              <button
+                className="btn"
+                onClick={async () => {
+                  if (await copyText(linkFor(r as 1 | 2))) {
+                    setLinkCopied(true);
+                    setTimeout(() => setLinkCopied(false), 1500);
+                  }
+                }}
+              >
+                {t(linkCopied ? "Copied" : "Copy link")}
+              </button>
+            )}
             {onSave && (
               <button
                 className="btn"

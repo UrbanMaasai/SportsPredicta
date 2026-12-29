@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import App from "../App";
 import { encodeShare } from "../domain/share";
 import { loadLocalSlips } from "../lib/storage";
-import type { Coupon } from "../domain/types";
+import type { Coupon, Outcome } from "../domain/types";
 import { coupon } from "../test/factories";
 
 const soon = new Date(Date.now() + 2 * 86_400_000).toISOString();
@@ -56,5 +56,55 @@ describe("opening a shared slip link", () => {
     render(<App />);
     expect(await screen.findByText(/Loaded a shared/)).toBeInTheDocument();
     expect(loadLocalSlips()).toHaveLength(0);
+  });
+});
+
+describe("sharing a reduced system", () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("round-trips the guarantee in the link, and ignores anything but 1 or 2", async () => {
+    const { decodeShare } = await import("../domain/share");
+    const c = mk("rd", "Home");
+    expect(decodeShare(encodeShare(c, {}, [], 2)).reducedRadius).toBe(2);
+    expect(decodeShare(encodeShare(c, {})).reducedRadius).toBeUndefined();
+    // A hand-edited link with another value is treated as a plain slip.
+    const raw = JSON.parse(atob(encodeShare(c, {}).replace(/-/g, "+").replace(/_/g, "/")));
+    const edited = btoa(JSON.stringify({ ...raw, r: 9 })).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    expect(decodeShare(edited).reducedRadius).toBeUndefined();
+  });
+
+  it("opens Reduce on the same lines the sender saw", async () => {
+    const { reduceSlip } = await import("../domain/reduced");
+    const { RULES } = await import("../domain/jackpot");
+    const { within } = await import("@testing-library/react");
+    const c: Coupon = {
+      kind: "MJP17",
+      id: "grp",
+      title: "Mega grp",
+      fixtures: coupon(17, (i) => ({ id: `grp-${i}`, home: `Grp${i}`, away: `Away${i}`, source: "live", kickoff: soon })),
+      fetchedAt: "",
+    };
+    // Seven doubles on the first legs, singles elsewhere.
+    const sel = Object.fromEntries(c.fixtures.map((f, i) => [f.id, i < 7 ? (["1", "X"] as Outcome[]) : (["1"] as Outcome[])]));
+    window.history.replaceState(null, "", `/#slip=${encodeShare(c, sel, [], 1)}`);
+    render(<App />);
+    expect(await screen.findByText(/Loaded a shared reduced system: 16 lines guaranteeing 16\/17/)).toBeInTheDocument();
+    const dialog = await screen.findByRole("dialog", { name: "Reduced system" });
+    // The recipient's lines are exactly the sender's (same picks, same guarantee, deterministic search).
+    const theirs = within(dialog).getByText(/^MJP#/).textContent!.split("\n");
+    const loaded = (await import("../lib/storage")).loadSession()!.byKind.MJP17!;
+    const senders = reduceSlip(loaded.selections, loaded.coupon.fixtures, RULES.MJP17, 1)!.lines.map((l) => `MJP#${l.join("")}`);
+    expect(theirs).toEqual(senders);
+    expect(theirs).toHaveLength(16);
+  });
+
+  it("is ignored for Midweek, which only pays for all correct", async () => {
+    const c = mk("mid-r", "Mid");
+    const sel = Object.fromEntries(c.fixtures.map((f, i) => [f.id, i < 7 ? (["1", "X"] as Outcome[]) : (["1"] as Outcome[])]));
+    window.history.replaceState(null, "", `/#slip=${encodeShare(c, sel, [], 1)}`);
+    render(<App />);
+    expect(await screen.findByText(/Loaded a shared Midweek mid-r slip/)).toBeInTheDocument();
+    expect(screen.queryByText(/shared reduced system/)).toBeNull();
   });
 });
