@@ -19,7 +19,7 @@ import { ConsensusView } from "./components/views/ConsensusView";
 import { InsightsView } from "./components/views/InsightsView";
 import { decodeShare, shareFromHash } from "./domain/share";
 import { isCouponOpen } from "./domain/fixtures";
-import { useOnline, useUpdateReady } from "./lib/pwa";
+import { saveData, useOnline, useUpdateReady } from "./lib/pwa";
 import { useMediaQuery } from "./hooks/useMediaQuery";
 import { useAutomation } from "./hooks/useAutomation";
 import { loadAutomation, notify, saveAutomation } from "./lib/automation";
@@ -28,6 +28,7 @@ import { msg, translate, translateMessage, useT } from "./i18n";
 import { useTheme } from "./lib/theme";
 import { pickMoves } from "./domain/drift";
 import { WelcomeGuide } from "./components/WelcomeGuide";
+import { InstallBanner } from "./components/InstallBanner";
 import { useBreak } from "./lib/breaks";
 import { BreakNotice } from "./components/ui/BreakNotice";
 import { validateSlip } from "./domain/jackpot";
@@ -75,6 +76,8 @@ const RemindersModal = lazy(() => dialogs.RemindersModal().then((m) => ({ defaul
  */
 function prefetchDialogs() {
   if (typeof navigator !== "undefined" && !navigator.onLine) return;
+  // Data Saver on: don't spend data on dialogs that may never be opened; each still loads (and is cached) on first use.
+  if (saveData()) return;
   const run = () => Object.values(dialogs).forEach((load) => load().catch(() => {}));
   const idle = (window as Window & { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback;
   if (idle) idle(run);
@@ -440,6 +443,7 @@ export default function App() {
         )}
 
         {view === "coupon" && <WelcomeGuide hasSlips={auth.slips.length > 0} onImport={() => modals.open("import")} />}
+        {view === "coupon" && <InstallBanner />}
 
         {view === "coupon" && (
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_340px]">
@@ -494,7 +498,7 @@ export default function App() {
             />
           </div>
         )}
-        {view === "compare" && <CompareView fixtures={fixtures} maxDoubles={rules.maxDoubles} onApplyHedges={(s) => (actions.setSelections(s), setView("coupon"))} />}
+        {view === "compare" && <CompareView fixtures={fixtures} maxDoubles={rules.maxDoubles} excluded={excluded} onApplyHedges={(s) => (actions.setSelections(s), setView("coupon"))} />}
         {view === "consensus" && <ConsensusView fixtures={fixtures} onUse={(s) => (actions.setSelections(s), setView("coupon"))} />}
         {view === "insights" && <InsightsView fixtures={fixtures} />}
 
@@ -534,7 +538,7 @@ export default function App() {
             locked={locked}
             current={selections}
           />}
-        {modals.isOpen("hedge") && <HedgeModal open onClose={modals.close} fixtures={fixtures} rules={rules} onUse={(s) => actions.setSelections(s)} />}
+        {modals.isOpen("hedge") && <HedgeModal open onClose={modals.close} fixtures={fixtures} rules={rules} excluded={excluded} onUse={(s) => actions.setSelections(s)} />}
         {modals.isOpen("reduce") && <ReducedModal
             open
             onClose={() => (modals.close(), setReducedLines(undefined))}

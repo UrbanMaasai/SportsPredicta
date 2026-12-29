@@ -51,3 +51,19 @@ describe("Generate with sub-jackpot exclusions", () => {
     expect(legs.filter((f) => sel[f.id].length === 2)).toHaveLength(4);
   });
 });
+
+describe("hedging with sub-jackpot exclusions", () => {
+  it("no hedge ticket doubles an excluded leg", async () => {
+    const { buildPortfolio } = await import("./hedging");
+    const { sampleCoupon } = await import("./fixtures");
+    const { RULES } = await import("./jackpot");
+    const legs = sampleCoupon("MJP17", new Date("2030-01-01T00:00:00Z")).fixtures;
+    const plain = buildPortfolio(legs, RULES.MJP17, 3);
+    // Exclude every leg any ticket doubles without exclusions (up to the 4 the rules allow).
+    const doubled = [...new Set(plain.flatMap((t) => legs.filter((f) => t.selections[f.id].length > 1).map((f) => f.id)))].slice(0, 4);
+    expect(doubled.length).toBeGreaterThan(0);
+    for (const t of buildPortfolio(legs, RULES.MJP17, 3, doubled)) {
+      for (const id of doubled) expect(t.selections[id], `${t.name} leg ${id}`).toHaveLength(1);
+    }
+  });
+});

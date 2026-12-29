@@ -60,3 +60,47 @@ const subscribeOnline = (cb: () => void) => {
 export function useOnline(): boolean {
   return useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
 }
+
+/** The phone's Data Saver (Chrome "Lite mode" / Android data saver) is on: avoid optional downloads. */
+export function saveData(): boolean {
+  const c = typeof navigator !== "undefined" ? (navigator as Navigator & { connection?: { saveData?: boolean } }).connection : undefined;
+  return Boolean(c?.saveData);
+}
+
+type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
+
+/**
+ * "Add to home screen": Chrome on Android announces that the app can be installed with a `beforeinstallprompt`
+ * event, which can fire before React renders, so it is captured as soon as this module loads.
+ */
+let installEvent: InstallEvent | null = null;
+const installListeners = new Set<() => void>();
+if (typeof window !== "undefined") {
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault(); // show our own button instead of the browser's mini-bar
+    installEvent = e as InstallEvent;
+    installListeners.forEach((l) => l());
+  });
+  window.addEventListener("appinstalled", () => {
+    installEvent = null;
+    installListeners.forEach((l) => l());
+  });
+}
+
+/** Whether the app can be installed right now, and a function that asks the phone to install it. */
+export function useInstallPrompt(): { canInstall: boolean; install: () => Promise<boolean> } {
+  const canInstall = useSyncExternalStore(
+    (cb) => (installListeners.add(cb), () => installListeners.delete(cb)),
+    () => installEvent !== null,
+    () => false,
+  );
+  const install = async () => {
+    const e = installEvent;
+    if (!e) return false;
+    installEvent = null; // the event can be used only once
+    installListeners.forEach((l) => l());
+    await e.prompt();
+    return (await e.userChoice).outcome === "accepted";
+  };
+  return { canInstall, install };
+}
