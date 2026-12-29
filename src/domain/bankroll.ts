@@ -1,6 +1,7 @@
 import type { Fixture, Selections, Slip } from "./types";
 import { RULES, combinations, type JackpotRules } from "./jackpot";
 import { gradeSlip, type Results } from "./results";
+import { csvCell } from "./export";
 
 /**
  * Prize won by a slip once every result is in. Each combination line pays only the highest tier it
@@ -272,5 +273,32 @@ export function roundOutcome(slips: Slip[], couponId: string, round: SettlementR
     legs: RULES[entries[0].kind].legs,
     payoutMissing: entries.some((e) => e.payoutMissing),
   };
+}
+
+/**
+ * Placed slips as CSV for your own records (a spreadsheet, your accountant), oldest first. Amounts are your share
+ * in whole KES; pending slips have no winnings yet. Cells are escaped so a slip name can't run as a formula.
+ */
+export function ledgerCsv(entries: LedgerEntry[]): string {
+  const header = ["Placed", "Slip", "Jackpot", "Status", "Your stake (KES)", "Your winnings (KES)", "Net (KES)", "Ticket stake (KES)", "Your share", "Best correct"];
+  const rows = [...entries]
+    .sort((a, b) => (a.placedAt < b.placedAt ? -1 : 1))
+    .map((e) =>
+      [
+        e.placedAt.slice(0, 10),
+        e.name,
+        RULES[e.kind].name,
+        e.status === "settled" ? "Settled" : "Waiting for results",
+        Math.round(e.stake),
+        e.status === "settled" ? Math.round(e.won) : "",
+        e.status === "settled" ? Math.round(e.won - e.stake) : "",
+        Math.round(e.ticketStake),
+        e.share < 1 ? `${Math.round(e.share * 100)}%` : "100%",
+        e.correct === undefined ? "" : `${e.correct}/${RULES[e.kind].legs}`,
+      ]
+        .map(csvCell)
+        .join(","),
+    );
+  return [header.join(","), ...rows].join("\n");
 }
 

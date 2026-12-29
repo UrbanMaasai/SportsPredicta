@@ -10,7 +10,8 @@ const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
 
 function isKind(v: unknown): v is JackpotKind {
-  return typeof v === "string" && v in RULES;
+  // Own keys only: `"constructor" in RULES` is true too (inherited), and would reach Gemini with a broken prompt.
+  return typeof v === "string" && Object.hasOwn(RULES, v);
 }
 
 /** Gemini errors often carry a JSON body as their message; show its human-readable part, briefly. */

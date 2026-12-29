@@ -65,3 +65,44 @@ describe("Find odds for the loaded coupon", () => {
     expect(await screen.findByText(/GEMINI_API_KEY/)).toBeInTheDocument();
   });
 });
+
+describe("big odds moves on your picks", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem(
+      "sp.session.v1",
+      JSON.stringify({ kind: "MID13", view: "coupon", savedAt: new Date().toISOString(), byKind: { MID13: { coupon: live, selections: { r3: ["1"], r4: ["X"], r5: ["2"] }, excluded: [], strategy: "custom", doubles: 0 } } }),
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("are called out after a refresh, largest first; small moves and unpicked outcomes are not", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        json({
+          odds: [
+            { index: 3, home: 2.4, draw: 3.3, away: 3.6 }, // picked 1: 2.00 → 2.40, +20%
+            { index: 4, home: 1.5, draw: 3.4, away: 3.6 }, // picked X: 3.30 → 3.40, only +3%; home moved a lot but isn't picked
+            { index: 5, home: 2, draw: 3.3, away: 2.7 }, // picked 2: 3.60 → 2.70, −25%
+          ],
+          sources: [],
+        }),
+      ),
+    );
+    render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: "Find odds" }));
+    expect(
+      await screen.findByText(/^Big odds moves on your picks: leg 6 Side5 3\.60 → 2\.70 \(more likely\); leg 4 Club3 2\.00 → 2\.40 \(less likely\)\./),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("pickMoves", () => {
+  it("skips legs that had no real odds before (their first prices are not a move)", async () => {
+    const { pickMoves } = await import("../domain/drift");
+    const after = fx.map((f) => ({ ...f, oddsMissing: undefined, odds: { home: 5, draw: 5, away: 5 } }));
+    expect(pickMoves(fx, after, { r0: ["1"] })).toEqual([]);
+    expect(pickMoves(fx, after, { r3: ["1"] })).toHaveLength(1);
+  });
+});

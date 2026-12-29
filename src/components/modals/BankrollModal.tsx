@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
 import type { Slip } from "../../domain/types";
 import { RULES } from "../../domain/jackpot";
-import { buildLedger, byMonth, checkLimit, monthKey, season, summarize } from "../../domain/bankroll";
+import { buildLedger, byMonth, checkLimit, ledgerCsv, monthKey, season, summarize } from "../../domain/bankroll";
 import { STRATEGIES } from "../../domain/strategies";
 import { TrendLine } from "../charts/TrendLine";
 import { C } from "../charts/useD3";
-import { kes } from "../../lib/api";
+import { download, kes } from "../../lib/api";
 import { loadBankroll, loadRounds, saveBankroll } from "../../lib/storage";
 import { Modal } from "../ui/Modal";
 import { BREAK_DAYS, startBreak, useBreak } from "../../lib/breaks";
@@ -198,6 +198,17 @@ export function BankrollModal({
           </table></div>
         )}
       </section>
+
+      {ledger.length > 0 && (
+        <div className="mt-2 flex justify-end">
+          <button
+            className="btn h-7 text-xs"
+            onClick={() => download(`sportspredicta-bankroll-${new Date(now).toISOString().slice(0, 10)}.csv`, ledgerCsv(ledger), "text/csv")}
+          >
+            {t("Download CSV")}
+          </button>
+        </div>
+      )}
 
       {so.settled > 0 && (
         <section className="mt-5" aria-labelledby="season-h">

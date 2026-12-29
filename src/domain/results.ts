@@ -113,8 +113,12 @@ export function parseResults(text: string, fixtures: Fixture[]): ParsedResults {
     const scoreText = line
       .replace(/\b\d{4}-\d{1,2}-\d{1,2}\b/g, " ")
       .replace(/\b\d{1,2}[./]\d{1,2}(?:[./]\d{2,4})?\b/g, " ")
-      .replace(/\b(?:[01]?\d|2[0-3]):[0-5]\d\b/g, " ");
+      .replace(/\b(?:[01]?\d|2[0-3]):[0-5]\d\b/g, " ")
+      // A half-time score ("HT 1-0", "(HT: 0-1)") is never the result.
+      .replace(/\(?\bH\.?T\.?\s*:?\s*\d{1,2}\s*[-:–]\s*\d{1,2}\)?/gi, " ");
     const score = scoreText.match(/(\d{1,2})\s*[-:–]\s*(\d{1,2})/);
+    // Jackpots settle on 90 minutes: a match that went to extra time or penalties was level then.
+    const extraTime = /\b(a\.?e\.?t\.?|after extra[- ]time|extra[- ]time|pens?\.?|penalt(?:y|ies)|p\.?s\.?o\.?)(?=\W|$)/i.test(line);
     const l = norm(line);
     const words = line.split(/\s+/);
     const f =
@@ -128,7 +132,7 @@ export function parseResults(text: string, fixtures: Fixture[]): ParsedResults {
     const awayFirst = norm(line).indexOf(norm(f.away)) >= 0 && norm(line).indexOf(norm(f.away)) < norm(line).indexOf(norm(f.home));
     let [h, a] = [Number(score[1]), Number(score[2])];
     if (awayFirst) [h, a] = [a, h];
-    results[f.id] = h > a ? "1" : h < a ? "2" : "X";
+    results[f.id] = extraTime ? "X" : h > a ? "1" : h < a ? "2" : "X";
   }
   return { results, unmatched };
 }
@@ -190,10 +194,13 @@ export function applyFetchedResults(
   for (const m of Array.isArray(data.matches) ? data.matches : []) {
     const f = fixtures[m?.index];
     if (!f || (!f.kickoffEstimated && new Date(f.kickoff).getTime() > now)) continue;
-    const status = String(m.status ?? "FT").toUpperCase();
+    // A score without a status could be a match still in play: only a finished match counts.
+    const status = typeof m.status === "string" ? m.status.trim().toUpperCase() : "";
     if (!["FT", "AET", "PEN", "FINISHED"].includes(status)) continue;
     if (!isGoals(m.homeGoals) || !isGoals(m.awayGoals)) continue;
-    results[f.id] = m.homeGoals > m.awayGoals ? "1" : m.homeGoals < m.awayGoals ? "2" : "X";
+    // Jackpots settle on 90 minutes. Extra time and penalties only follow a draw at 90 minutes, so such a match is
+    // an X whatever the final score (which would include the extra time).
+    results[f.id] = status === "AET" || status === "PEN" ? "X" : m.homeGoals > m.awayGoals ? "1" : m.homeGoals < m.awayGoals ? "2" : "X";
   }
   const payouts: Record<number, number> = {};
   for (const [k, v] of Object.entries(data.payouts ?? {})) {

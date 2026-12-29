@@ -798,6 +798,12 @@ export const SW: Record<string, string> = {
     "Matokeo bora {best}/{legs}, kiwango cha zawadi. Ingiza zawadi iliyotangazwa kwenye Matokeo ili ihesabiwe.",
   "Best result {best}/{legs}, no prize this time.": "Matokeo bora {best}/{legs}, hakuna zawadi safari hii.",
 
+  // Odds moves on picks
+  "Big odds moves on your picks: {list}.": "Mabadiliko makubwa ya odds kwenye machaguo yako: {list}.",
+  "leg {leg} {pick} {from} → {to} (less likely)": "mechi {leg} {pick} {from} → {to} (uwezekano mdogo zaidi)",
+  "leg {leg} {pick} {from} → {to} (more likely)": "mechi {leg} {pick} {from} → {to} (uwezekano mkubwa zaidi)",
+  "Odds moved on your picks": "Odds zimebadilika kwenye machaguo yako",
+
   // Charts
   Attack: "Mashambulizi",
   Defence: "Ulinzi",

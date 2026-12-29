@@ -12,7 +12,7 @@ describe("applying fetched results", () => {
       { matches: [
         { index: 0, homeGoals: 2, awayGoals: 1, status: "FT" },
         { index: 1, homeGoals: 1, awayGoals: 1, status: "ft" },
-        { index: 2, homeGoals: 0, awayGoals: 3 },
+        { index: 2, homeGoals: 0, awayGoals: 3, status: "FT" }, // a status is required: see settlement.test
       ] },
       fx,
       [13],

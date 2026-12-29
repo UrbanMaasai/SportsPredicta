@@ -184,3 +184,20 @@ describe("group play", () => {
     expect(splitSummary(s, 396, 1_000_000)).toMatch(/Won KES 1,000,000: KES 250,000 per share\.$/);
   });
 });
+
+describe("bankroll CSV", () => {
+  it("lists placed slips oldest first with your share, and escapes formulas in names", async () => {
+    const { ledgerCsv } = await import("./bankroll");
+    const base = { kind: "MID13" as const, couponId: "c", strategy: "favorites" as const, ticketStake: 198, share: 0.5, payoutMissing: false, slipId: "x" };
+    const csv = ledgerCsv([
+      { ...base, name: "=HYPERLINK(\"evil\")", placedAt: "2026-12-10T08:00:00Z", stake: 99, ticketWon: 1000, status: "settled", won: 500, correct: 13, tierHit: 13 },
+      { ...base, name: "Earlier", placedAt: "2026-12-01T08:00:00Z", stake: 99, ticketWon: 0, status: "pending", won: 0 },
+    ]);
+    const lines = csv.split("\n");
+    expect(lines[0]).toBe("Placed,Slip,Jackpot,Status,Your stake (KES),Your winnings (KES),Net (KES),Ticket stake (KES),Your share,Best correct");
+    expect(lines[1]).toBe("2026-12-01,Earlier,Midweek Jackpot,Waiting for results,99,,,198,50%,");
+    expect(lines[2].startsWith("2026-12-10,")).toBe(true);
+    expect(lines[2]).not.toMatch(/,=HYPERLINK/);
+    expect(lines[2]).toMatch(/,Settled,99,500,401,198,50%,13\/13$/);
+  });
+});

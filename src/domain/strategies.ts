@@ -165,12 +165,19 @@ export function applyDoubles(selections: Selections, fixtures: Fixture[], n: num
  * The strategy's picks for every leg, plus `doubles` double chances on the most uncertain legs. Legs in `locked`
  * (fixture id → picks you chose and locked) keep those picks, and the doubles go on the other legs.
  */
-export function buildStrategy(strategy: StrategyId, fixtures: Fixture[], doubles = 0, locked: Selections = {}): Selections {
+export function buildStrategy(
+  strategy: StrategyId,
+  fixtures: Fixture[],
+  doubles = 0,
+  locked: Selections = {},
+  /** Legs excluded for a sub-jackpot: they don't have to be right, so a double there would only double the cost. */
+  excluded: string[] = [],
+): Selections {
   const isLocked = (f: Fixture) => (locked[f.id]?.length ?? 0) > 0;
   const free = fixtures.filter((f) => !isLocked(f));
   const base: Selections = {};
   for (const f of free) base[f.id] = [pickFor(strategy, f)];
-  const picked = applyDoubles(base, free, doubles);
+  const picked = applyDoubles(base, free.filter((f) => !excluded.includes(f.id)), doubles);
   // Keep fixture order, so slips compare and save the same way with or without locks.
   return Object.fromEntries(fixtures.map((f) => [f.id, isLocked(f) ? locked[f.id] : picked[f.id]]));
 }
@@ -191,10 +198,11 @@ export function generateSlip(
   current: Selections,
   locked: string[],
   maxDoubles: number,
+  excluded: string[] = [],
 ): Selections {
   const keep = lockedPicks(current, locked);
   const lockedDoubles = Object.values(keep).filter((p) => p.length > 1).length;
-  return buildStrategy(strategy, fixtures, Math.max(0, Math.min(doubles, maxDoubles - lockedDoubles)), keep);
+  return buildStrategy(strategy, fixtures, Math.max(0, Math.min(doubles, maxDoubles - lockedDoubles)), keep, excluded);
 }
 
 /** Put the locked legs' picks back into a slip a tool produced. */
