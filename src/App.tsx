@@ -3,7 +3,7 @@ import type { JackpotKind, Slip } from "./domain/types";
 import { DEFAULT_PRIZES, type PrizeTable } from "./domain/jackpot";
 import { Countdown } from "./components/ui/Countdown";
 import { STRATEGIES, generateSlip, slipProbability } from "./domain/strategies";
-import { combinations } from "./domain/jackpot";
+import { RULES, combinations } from "./domain/jackpot";
 import type { StrategyId } from "./domain/types";
 import { isUsableKindState, useJackpot } from "./hooks/useJackpot";
 import { useModals } from "./hooks/useModals";
@@ -17,7 +17,8 @@ import { Meta } from "./components/ui/Meta";
 import { CompareView } from "./components/views/CompareView";
 import { ConsensusView } from "./components/views/ConsensusView";
 import { InsightsView } from "./components/views/InsightsView";
-import { decodeShare, shareFromHash } from "./domain/share";
+import { decodeShare, shareFromHash, shareUrl } from "./domain/share";
+import { reduceSlip } from "./domain/reduced";
 import { isCouponOpen } from "./domain/fixtures";
 import { saveData, useOnline, useUpdateReady } from "./lib/pwa";
 import { useMediaQuery } from "./hooks/useMediaQuery";
@@ -178,8 +179,28 @@ export default function App() {
       }
       setKind(shared.coupon.kind);
       actions.loadSlip(shared.coupon, shared.selections, shared.excluded);
+      // A shared reduced system: show the same lines in Reduce (the search is deterministic).
+      // Only where the guarantee is a tier that jackpot pays (Midweek pays only for all correct: no reduced systems).
+      const sharedRules = RULES[shared.coupon.kind];
+      const reduced =
+        shared.reducedRadius && sharedRules.subTiers.length && sharedRules.legs - shared.reducedRadius >= Math.min(...sharedRules.subTiers)
+          ? reduceSlip(shared.selections, shared.coupon.fixtures, sharedRules, shared.reducedRadius)
+          : null;
+      if (reduced) {
+        setReducedLines(reduced.lines.map((l) => l.join("")));
+        setTimeout(() => modals.open("reduce"), 0);
+      }
       setNotice(
-        `${translate("Loaded a shared {title} slip. Save it to keep a copy.", { title: shared.coupon.title })}${
+        `${
+          reduced
+            ? translate("Loaded a shared reduced system: {n} lines guaranteeing {tier}/{legs} on {title}.", {
+                n: reduced.lines.length,
+                tier: reduced.guaranteed,
+                legs: RULES[shared.coupon.kind].legs,
+                title: shared.coupon.title,
+              })
+            : translate("Loaded a shared {title} slip. Save it to keep a copy.", { title: shared.coupon.title })
+        }${
           ownPicks ? " " + translate("Your own picks for that jackpot were saved to Slips first.") : ""
         }`,
       );
@@ -573,6 +594,7 @@ export default function App() {
             rules={rules}
             onSave={saveReduced}
             savedLines={reducedLines}
+            linkFor={(radius) => shareUrl(`${window.location.origin}${window.location.pathname}`, coupon, selections, excluded, radius)}
           />}
         {modals.isOpen("simulate") && <SimulatorModal open onClose={modals.close} fixtures={fixtures} selections={selections} excluded={excluded} rules={rules} />}
         {modals.isOpen("backtest") && <BacktestModal open onClose={modals.close} kind={kind} />}

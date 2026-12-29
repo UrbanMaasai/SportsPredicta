@@ -87,3 +87,15 @@ describe("restoring a reduced slip", () => {
     expect(screen.getByText(/Restored the picks behind “Reduced 15\/17 · 7 lines”/)).toBeInTheDocument();
   });
 });
+
+describe("sharing from the Reduce dialog", () => {
+  it("offers a link for the chosen guarantee, also inside the WhatsApp message", async () => {
+    const fixtures = sampleCoupon("MJP17", now).fixtures;
+    const linkFor = vi.fn((r: 1 | 2) => `https://app.test/#slip=demo-r${r}`);
+    render(<ReducedModal open onClose={vi.fn()} fixtures={fixtures} selections={buildStrategy("balanced", fixtures, 7)} rules={RULES.MJP17} linkFor={linkFor} />);
+    expect(screen.getByRole("button", { name: "Copy link" })).toBeInTheDocument();
+    expect(decodeURIComponent(screen.getByRole("link", { name: "WhatsApp" }).getAttribute("href")!)).toContain("Open in SportsPredicta: https://app.test/#slip=demo-r1");
+    await userEvent.click(screen.getByRole("button", { name: "15/17 guaranteed" }));
+    expect(decodeURIComponent(screen.getByRole("link", { name: "WhatsApp" }).getAttribute("href")!)).toContain("#slip=demo-r2");
+  });
+});

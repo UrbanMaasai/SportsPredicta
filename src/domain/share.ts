@@ -10,6 +10,11 @@ interface SharePayload {
   t: string;
   /** home, away, league, kickoff ISO, [odds 1, X, 2], picks e.g. "1X", excluded 0/1, kickoff estimated 0/1 and odds missing 0/1 (both optional) */
   f: [string, string, string, string, [number, number, number], string, 0 | 1, (0 | 1)?, (0 | 1)?][];
+  /**
+   * Optional: a reduced system on these picks, as its guarantee (1 = at most one wrong, 2 = two). The covering search
+   * is deterministic, so the same picks and guarantee give everyone the same lines.
+   */
+  r?: 1 | 2;
 }
 
 export const SHARE_PARAM = "slip";
@@ -26,8 +31,9 @@ function fromBase64Url(s: string): string {
   return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
 }
 
-export function encodeShare(coupon: Coupon, selections: Selections, excluded: string[] = []): string {
+export function encodeShare(coupon: Coupon, selections: Selections, excluded: string[] = [], reducedRadius?: 1 | 2): string {
   const payload: SharePayload = {
+    ...(reducedRadius ? { r: reducedRadius } : {}),
     v: 1,
     k: coupon.kind,
     t: coupon.title,
@@ -46,14 +52,16 @@ export function encodeShare(coupon: Coupon, selections: Selections, excluded: st
   return toBase64Url(JSON.stringify(payload));
 }
 
-export function shareUrl(base: string, coupon: Coupon, selections: Selections, excluded: string[] = []): string {
-  return `${base}#${SHARE_PARAM}=${encodeShare(coupon, selections, excluded)}`;
+export function shareUrl(base: string, coupon: Coupon, selections: Selections, excluded: string[] = [], reducedRadius?: 1 | 2): string {
+  return `${base}#${SHARE_PARAM}=${encodeShare(coupon, selections, excluded, reducedRadius)}`;
 }
 
 export interface DecodedShare {
   coupon: Coupon;
   selections: Selections;
   excluded: string[];
+  /** Present when the link shares a reduced system on these picks. */
+  reducedRadius?: 1 | 2;
 }
 
 /** Decode and validate a share payload. Throws with a readable message when it is malformed. */
@@ -92,6 +100,7 @@ export function decodeShare(encoded: string): DecodedShare {
     coupon: { kind: p.k, id, title: text(p.t, 120) ?? RULES[p.k].name, fixtures, fetchedAt: new Date().toISOString() },
     selections,
     excluded,
+    ...(p.r === 1 || p.r === 2 ? { reducedRadius: p.r } : {}),
   };
 }
 
