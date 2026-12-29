@@ -811,6 +811,10 @@ export const SW: Record<string, string> = {
   Install: "Sakinisha",
   "Not now": "Si sasa",
 
+  // Shared links
+  "Before the shared link · {title}": "Kabla ya kiungo kilichoshirikiwa · {title}",
+  "Your own picks for that jackpot were saved to Slips first.": "Machaguo yako mwenyewe ya jackpot hiyo yalihifadhiwa kwanza kwenye Tiketi.",
+
   // Charts
   Attack: "Mashambulizi",
   Defence: "Ulinzi",
