@@ -3,7 +3,7 @@ import type { Coupon, JackpotKind } from "../../domain/types";
 import { RULES } from "../../domain/jackpot";
 import { applyLookedUpOdds, mergeRaw, parseCouponText, safeSources, toFixtures, type RawFixture } from "../../domain/parser";
 import { upcomingOnly, upcomingSlots, weekKey } from "../../domain/fixtures";
-import { api, readFileAsDataUrl } from "../../lib/api";
+import { api, prepareScreenshot } from "../../lib/api";
 import { Modal } from "../ui/Modal";
 import { Segmented } from "../ui/Segmented";
 import { getLang, plural, translate, translateMessage, useT } from "../../i18n";
@@ -192,7 +192,8 @@ export function ImportModal({ open, onClose, kind, onLoad }: { open: boolean; on
                     const perFile: string[] = [];
                     for (const [i, file] of files.entries()) {
                       setBusy(`Reading screenshot ${i + 1} of ${files.length}`);
-                      const r = await api.ocr(await readFileAsDataUrl(file), file.type);
+                      const shot = await prepareScreenshot(file);
+                      const r = await api.ocr(shot.dataUrl, shot.mimeType);
                       perFile.push(`${r.fixtures.length}`);
                       rows += r.fixtures.length;
                       all = mergeRaw(all, r.fixtures);

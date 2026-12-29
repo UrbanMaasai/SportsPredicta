@@ -132,7 +132,7 @@ Probabilities are estimates. Nothing here guarantees a winning ticket. Bet respo
 - **Network-only:** `/api/*` is never cached. Live search, OCR, fetching results and cloud sync need a connection, and say so when offline.
 - **Updates:** a new deploy installs in the background, and the app offers *Reload to update*. It never switches versions mid-session on its own. `sw.js` and the manifest are served with `Cache-Control: no-cache`, and `/assets/*` as immutable.
 
-On Android, once the welcome guide is dismissed, an **Install** banner offers to add the app to the home screen (shown only when the phone supports it, until installed or dismissed). With the phone's **Data Saver** on, the app skips downloading every dialog in the background; each still loads, and is cached for offline use, the first time it is opened.
+On Android, once the welcome guide is dismissed, an **Install** banner offers to add the app to the home screen (shown only when the phone supports it, until installed or dismissed). Coupon screenshots are scaled down on the phone before upload when they are large (to fit 1280×2400, as JPEG): a typical 3–6 MB screenshot is sent as under 1 MB. Opening a shared slip link first saves your own picks for that jackpot (if you had a real coupon with picks) as a slip, "Before the shared link", so they are never lost. With the phone's **Data Saver** on, the app skips downloading every dialog in the background; each still loads, and is cached for offline use, the first time it is opened.
 
 ## Resilience
 

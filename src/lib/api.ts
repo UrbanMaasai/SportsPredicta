@@ -43,6 +43,39 @@ export function readFileAsDataUrl(file: File): Promise<string> {
   });
 }
 
+/** Largest screenshot sent as it is; anything bigger is scaled down first. */
+const MAX_WIDTH = 1280;
+const MAX_HEIGHT = 2400;
+const SMALL_BYTES = 600_000;
+
+/**
+ * A coupon screenshot ready to upload. Phone screenshots are often 1–3 MB, sent over mobile data, while reading the
+ * coupon needs far less: big ones are scaled to fit 1280×2400 (text stays sharp) and re-encoded as JPEG. Small
+ * files, or a result that wouldn't be smaller, go as they are; so does anything when the browser can't decode it.
+ */
+export async function prepareScreenshot(file: File): Promise<{ dataUrl: string; mimeType: string }> {
+  const original = async () => ({ dataUrl: await readFileAsDataUrl(file), mimeType: file.type });
+  if (file.size <= SMALL_BYTES || typeof document === "undefined" || typeof createImageBitmap !== "function") return original();
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, MAX_WIDTH / bitmap.width, MAX_HEIGHT / bitmap.height);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return original();
+    ctx.fillStyle = "#fff"; // JPEG has no transparency
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close?.();
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+    // base64 is 4/3 of the bytes: only use the smaller version if it really is smaller.
+    return (dataUrl.length * 3) / 4 < file.size ? { dataUrl, mimeType: "image/jpeg" } : original();
+  } catch {
+    return original();
+  }
+}
+
 export function download(filename: string, content: string, type: string): void {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const a = document.createElement("a");

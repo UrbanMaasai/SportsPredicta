@@ -5,7 +5,7 @@ import { Countdown } from "./components/ui/Countdown";
 import { STRATEGIES, generateSlip, slipProbability } from "./domain/strategies";
 import { combinations } from "./domain/jackpot";
 import type { StrategyId } from "./domain/types";
-import { useJackpot } from "./hooks/useJackpot";
+import { isUsableKindState, useJackpot } from "./hooks/useJackpot";
 import { useModals } from "./hooks/useModals";
 import { useNow } from "./hooks/useNow";
 import { useAuthAndSlips } from "./hooks/useAuth";
@@ -36,7 +36,7 @@ import { api, kes } from "./lib/api";
 import { applyOddsToFixtures } from "./domain/parser";
 import { buildLedger, checkLimit, setPlaced, setShares } from "./domain/bankroll";
 import { roundsAwaitingResults } from "./domain/results";
-import { loadBankroll, loadRounds } from "./lib/storage";
+import { loadBankroll, loadRounds, loadSession } from "./lib/storage";
 
 // Dialogs load on first open, keeping them out of the initial bundle.
 const dialogs = {
@@ -154,9 +154,35 @@ export default function App() {
         setNotice(translate("That shared slip’s coupon has already kicked off, so it wasn’t loaded."));
         return;
       }
+      // The link replaces this jackpot's coupon and picks. If they were your own (a real coupon you had picked),
+      // keep them as a saved slip first, so a tap on a friend's link can't wipe unsaved work.
+      const prev = loadSession()?.byKind?.[shared.coupon.kind];
+      const ownPicks =
+        prev &&
+        isUsableKindState(prev, shared.coupon.kind) &&
+        prev.coupon.fixtures.some((f) => f.source !== "seed") &&
+        Object.values(prev.selections).some((p) => p.length > 0);
+      if (ownPicks) {
+        const at = new Date().toISOString();
+        auth.save({
+          id: crypto.randomUUID(),
+          kind: prev.coupon.kind,
+          couponId: prev.coupon.id,
+          name: translate("Before the shared link · {title}", { title: prev.coupon.title }),
+          strategy: prev.strategy,
+          selections: prev.selections,
+          excluded: prev.excluded,
+          createdAt: at,
+          updatedAt: at,
+        });
+      }
       setKind(shared.coupon.kind);
       actions.loadSlip(shared.coupon, shared.selections, shared.excluded);
-      setNotice(translate("Loaded a shared {title} slip. Save it to keep a copy.", { title: shared.coupon.title }));
+      setNotice(
+        `${translate("Loaded a shared {title} slip. Save it to keep a copy.", { title: shared.coupon.title })}${
+          ownPicks ? " " + translate("Your own picks for that jackpot were saved to Slips first.") : ""
+        }`,
+      );
     } catch (e) {
       setNotice(translateMessage((e as Error).message));
     }
