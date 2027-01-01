@@ -37,7 +37,7 @@ import { api, kes } from "./lib/api";
 import { applyOddsToFixtures } from "./domain/parser";
 import { buildLedger, checkLimit, setPlaced, setShares } from "./domain/bankroll";
 import { roundsAwaitingResults } from "./domain/results";
-import { loadBankroll, loadRounds, loadSession, type KindState } from "./lib/storage";
+import { loadBankroll, loadRounds, loadSession, onStorageFull, type KindState } from "./lib/storage";
 
 // Dialogs load on first open, keeping them out of the initial bundle.
 const dialogs = {
@@ -120,6 +120,14 @@ export default function App() {
   const updateReady = useUpdateReady();
   const [prizes, setPrizes] = useState(loadPrizes);
   const onBreak = useBreak();
+  // A save that fails because storage is full must not pass as saved: say so, after (and over) any "Saved" notice.
+  useEffect(
+    () =>
+      onStorageFull(() =>
+        setTimeout(() => setNotice(translate("This phone's storage for SportsPredicta is full, so your latest change couldn't be saved. Download a backup (Slips, then Backup), then delete old slips or rounds to make room.")), 0),
+      ),
+    [],
+  );
   const [notice, setNotice] = useState<string | null>(
     invalidNotice.length
       ? translate("Your saved coupon couldn't be read (it may be from an older version), so the upcoming round was loaded. Saved slips, results and history are unaffected.")

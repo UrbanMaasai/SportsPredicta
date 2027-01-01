@@ -37,11 +37,40 @@ function safeGet<T>(key: string): T | null {
   }
 }
 
-function safeSet(key: string, value: unknown): void {
+const fullListeners = new Set<() => void>();
+/** Be told when a save failed because this browser's storage is full (after trying to make room). */
+export function onStorageFull(cb: () => void): () => void {
+  fullListeners.add(cb);
+  return () => fullListeners.delete(cb);
+}
+
+const isQuotaError = (e: unknown) =>
+  e instanceof DOMException && (e.name === "QuotaExceededError" || e.name === "NS_ERROR_DOM_QUOTA_REACHED" || e.code === 22 || e.code === 1014);
+
+/**
+ * Save a value. When storage is full, the odds-drift history (the least important thing kept: it rebuilds from
+ * later odds refreshes) is dropped to make room and the save is tried once more; if it still fails, listeners are
+ * told, so the app can say so instead of claiming it saved. Storage that is simply unavailable (a private window)
+ * fails quietly: the app keeps working in memory for the visit.
+ */
+function safeSet(key: string, value: unknown): boolean {
+  const text = JSON.stringify(value);
   try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    /* storage unavailable or full: the app keeps working in memory */
+    localStorage.setItem(key, text);
+    return true;
+  } catch (e) {
+    if (!isQuotaError(e)) return false;
+    if (key !== KEY_ODDS) {
+      try {
+        localStorage.removeItem(KEY_ODDS);
+        localStorage.setItem(key, text);
+        return true;
+      } catch {
+        /* still full */
+      }
+    }
+    fullListeners.forEach((l) => l());
+    return false;
   }
 }
 
