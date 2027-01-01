@@ -108,3 +108,16 @@ describe("sharing a reduced system", () => {
     expect(screen.queryByText(/shared reduced system/)).toBeNull();
   });
 });
+
+describe("Reset to sample", () => {
+  beforeEach(() => localStorage.clear());
+
+  it("saves your own picks on a real coupon before replacing them", async () => {
+    const { default: userEvent } = await import("@testing-library/user-event");
+    session(mk("real", "Real"), ["2"]);
+    render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: "Reset to sample" }));
+    expect(await screen.findByText(/Your picks on Midweek real were saved to Slips before the reset\./)).toBeInTheDocument();
+    expect(loadLocalSlips()).toEqual([expect.objectContaining({ name: "Before reset · Midweek real", couponId: "real" })]);
+  });
+});

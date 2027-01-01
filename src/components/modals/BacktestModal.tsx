@@ -24,6 +24,8 @@ export function BacktestModal({ open, onClose, kind }: { open: boolean; onClose:
   const [error, setError] = useState<string | null>(null);
   const [doubles, setDoubles] = useState(0);
   const [stored, setStored] = useState<Record<string, StoredRound>>(() => loadRounds());
+  /** The round just deleted from "Manage my rounds", offered back with Undo. */
+  const [deletedRound, setDeletedRound] = useState<StoredRound | null>(null);
   // Rounds you settled in Results or added below (all legs have a result).
   const mine = useMemo(
     () =>
@@ -133,6 +135,20 @@ export function BacktestModal({ open, onClose, kind }: { open: boolean; onClose:
         )}
       </div>
       {error && <p className="mt-2 text-sm text-bad">{error}</p>}
+      {deletedRound && (
+        <div className="mt-3 flex items-center justify-between gap-3 rounded-md bg-sunken px-3 py-2 text-sm" role="status">
+          <span>{t("Deleted “{name}”.", { name: deletedRound.coupon.title })}</span>
+          <button
+            className="btn h-7"
+            onClick={() => {
+              setStored(saveSettledRound(deletedRound.coupon, deletedRound.results, deletedRound.payouts));
+              setDeletedRound(null);
+            }}
+          >
+            {t("Undo")}
+          </button>
+        </div>
+      )}
 
       {adding && (
         <section className="mt-4 rounded-md border border-line p-3" aria-label={t("Add a past round")}>
@@ -354,7 +370,10 @@ export function BacktestModal({ open, onClose, kind }: { open: boolean; onClose:
                     </span>
                     <button
                       className="btn btn-ghost h-7 text-bad"
-                      onClick={() => setStored(deleteRound(r.id))}
+                      onClick={() => {
+                        setDeletedRound(stored[r.id] ?? null);
+                        setStored(deleteRound(r.id));
+                      }}
                       aria-label={t("Delete {name}", { name: stored[r.id]?.coupon.title ?? r.id })}
                     >
                       {t("Delete")}

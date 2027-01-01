@@ -22,6 +22,7 @@ export function SlipsModal({
   currentCouponId,
   onRestore,
   onDelete,
+  onUndoDelete,
   syncLabel,
   runs = [],
   onReapply,
@@ -35,6 +36,8 @@ export function SlipsModal({
   currentCouponId: string;
   onRestore: (s: Slip) => void;
   onDelete: (id: string) => void;
+  /** Put a just-deleted slip back (Undo). */
+  onUndoDelete?: (s: Slip) => void;
   syncLabel: string;
   /** Strategy runs for the active jackpot, newest first. */
   runs?: StrategyRun[];
@@ -59,6 +62,8 @@ export function SlipsModal({
   const [draft, setDraft] = useState({ total: "2", mine: "1" });
   const [splitError, setSplitError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  /** The slip just deleted, offered back with Undo (a placed slip also leaves Bankroll when deleted). */
+  const [deleted, setDeleted] = useState<Slip | null>(null);
   /** During a break, slips can't be marked as placed (unmarking still works). */
   const onBreak = useBreak();
   return (
@@ -76,6 +81,14 @@ export function SlipsModal({
         />
       </div>
 
+      {tab === "slips" && deleted && onUndoDelete && (
+        <div className="mb-3 flex items-center justify-between gap-3 rounded-md bg-sunken px-3 py-2 text-sm" role="status">
+          <span>{tr("Deleted “{name}”.", { name: deleted.name })}</span>
+          <button className="btn h-7" onClick={() => (onUndoDelete(deleted), setDeleted(null))}>
+            {tr("Undo")}
+          </button>
+        </div>
+      )}
       {tab === "slips" &&
         (slips.length === 0 ? (
           <p className="text-sm text-ink-3">{tr("No saved slips yet. Use Save in the slip panel.")}</p>
@@ -243,7 +256,7 @@ export function SlipsModal({
                     <button className="btn h-7" disabled={!sameCoupon} onClick={() => (onRestore(s), onClose())} title={sameCoupon ? undefined : tr("This slip belongs to another coupon")}>
                       {tr("Restore")}
                     </button>
-                    <button className="btn btn-ghost h-7 text-bad" onClick={() => onDelete(s.id)} aria-label={tr("Delete {name}", { name: s.name })}>
+                    <button className="btn btn-ghost h-7 text-bad" onClick={() => (onDelete(s.id), setDeleted(s))} aria-label={tr("Delete {name}", { name: s.name })}>
                       {tr("Delete")}
                     </button>
                   </div>

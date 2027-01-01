@@ -37,7 +37,7 @@ import { api, kes } from "./lib/api";
 import { applyOddsToFixtures } from "./domain/parser";
 import { buildLedger, checkLimit, setPlaced, setShares } from "./domain/bankroll";
 import { roundsAwaitingResults } from "./domain/results";
-import { loadBankroll, loadRounds, loadSession } from "./lib/storage";
+import { loadBankroll, loadRounds, loadSession, type KindState } from "./lib/storage";
 
 // Dialogs load on first open, keeping them out of the initial bundle.
 const dialogs = {
@@ -158,25 +158,7 @@ export default function App() {
       // The link replaces this jackpot's coupon and picks. If they were your own (a real coupon you had picked),
       // keep them as a saved slip first, so a tap on a friend's link can't wipe unsaved work.
       const prev = loadSession()?.byKind?.[shared.coupon.kind];
-      const ownPicks =
-        prev &&
-        isUsableKindState(prev, shared.coupon.kind) &&
-        prev.coupon.fixtures.some((f) => f.source !== "seed") &&
-        Object.values(prev.selections).some((p) => p.length > 0);
-      if (ownPicks) {
-        const at = new Date().toISOString();
-        auth.save({
-          id: crypto.randomUUID(),
-          kind: prev.coupon.kind,
-          couponId: prev.coupon.id,
-          name: translate("Before the shared link · {title}", { title: prev.coupon.title }),
-          strategy: prev.strategy,
-          selections: prev.selections,
-          excluded: prev.excluded,
-          createdAt: at,
-          updatedAt: at,
-        });
-      }
+      const ownPicks = prev && isUsableKindState(prev, shared.coupon.kind) && keepOwnPicks(prev, translate("Before the shared link · {title}", { title: prev.coupon.title }));
       setKind(shared.coupon.kind);
       actions.loadSlip(shared.coupon, shared.selections, shared.excluded);
       // A shared reduced system: show the same lines in Reduce (the search is deterministic).
@@ -275,6 +257,18 @@ export default function App() {
     };
     auth.save(slip);
     setNotice(auth.user ? t("Saved “{name}” to your account.", { name }) : t("Saved “{name}” on this device.", { name }));
+  };
+
+  /**
+   * Before something replaces a jackpot's coupon and picks (a shared link, Reset to sample), keep them as a saved
+   * slip when they are your own work: a real coupon (not the sample) with at least one pick. Returns whether it did.
+   */
+  const keepOwnPicks = (s: KindState, name: string): boolean => {
+    const own = s.coupon.fixtures.some((f) => f.source !== "seed") && Object.values(s.selections).some((p) => p.length > 0);
+    if (!own) return false;
+    const at = new Date().toISOString();
+    auth.save({ id: crypto.randomUUID(), kind: s.coupon.kind, couponId: s.coupon.id, name, strategy: s.strategy, selections: s.selections, excluded: s.excluded, createdAt: at, updatedAt: at });
+    return true;
   };
 
   /** Save a reduced system as its own slip: the current picks plus the lines actually played. */
@@ -419,7 +413,14 @@ export default function App() {
               >
                 {oddsBusy ? t("Searching odds…") : fixtures.some((f) => f.oddsMissing) ? t("Find odds") : t("Refresh odds")}
               </button>
-              <button className="btn btn-ghost h-7 text-xs" onClick={actions.resetSample}>
+              <button
+                className="btn btn-ghost h-7 text-xs"
+                onClick={() => {
+                  const kept = keepOwnPicks(state, t("Before reset · {title}", { title: coupon.title }));
+                  actions.resetSample();
+                  if (kept) setNotice(t("Your picks on {title} were saved to Slips before the reset.", { title: coupon.title }));
+                }}
+              >
                 {t("Reset to sample")}
               </button>
             </span>
@@ -633,6 +634,7 @@ export default function App() {
             runs={auth.runs.filter((r) => r.kind === kind)}
             onReapply={(r) => generate(r.strategy, r.doubles)}
             onDelete={auth.remove}
+            onUndoDelete={auth.save}
             onPlace={placeSlip}
             onShare={(s, shares) => {
               const next = setShares(s, shares);
