@@ -816,6 +816,8 @@ export const SW: Record<string, string> = {
   "Before reset · {title}": "Kabla ya kuweka upya · {title}",
   "Your picks on {title} were saved to Slips before the reset.": "Machaguo yako kwenye {title} yalihifadhiwa kwenye Tiketi kabla ya kuweka upya.",
   "Deleted “{name}”.": "“{name}” imefutwa.",
+  "This phone's storage for SportsPredicta is full, so your latest change couldn't be saved. Download a backup (Slips, then Backup), then delete old slips or rounds to make room.":
+    "Hifadhi ya simu hii kwa SportsPredicta imejaa, kwa hivyo badiliko lako la mwisho halikuweza kuhifadhiwa. Pakua nakala (Tiketi, kisha Nakala), kisha futa tiketi au raundi za zamani ili kupata nafasi.",
   "Loaded a shared reduced system: {n} lines guaranteeing {tier}/{legs} on {title}.":
     "Mfumo uliopunguzwa ulioshirikiwa umepakiwa: mistari {n} inayohakikisha {tier}/{legs} kwenye {title}.",
   "Your own picks for that jackpot were saved to Slips first.": "Machaguo yako mwenyewe ya jackpot hiyo yalihifadhiwa kwanza kwenye Tiketi.",
