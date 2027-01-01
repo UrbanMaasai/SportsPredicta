@@ -813,6 +813,9 @@ export const SW: Record<string, string> = {
 
   // Shared links
   "Before the shared link · {title}": "Kabla ya kiungo kilichoshirikiwa · {title}",
+  "Before reset · {title}": "Kabla ya kuweka upya · {title}",
+  "Your picks on {title} were saved to Slips before the reset.": "Machaguo yako kwenye {title} yalihifadhiwa kwenye Tiketi kabla ya kuweka upya.",
+  "Deleted “{name}”.": "“{name}” imefutwa.",
   "Loaded a shared reduced system: {n} lines guaranteeing {tier}/{legs} on {title}.":
     "Mfumo uliopunguzwa ulioshirikiwa umepakiwa: mistari {n} inayohakikisha {tier}/{legs} kwenye {title}.",
   "Your own picks for that jackpot were saved to Slips first.": "Machaguo yako mwenyewe ya jackpot hiyo yalihifadhiwa kwanza kwenye Tiketi.",
